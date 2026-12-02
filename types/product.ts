@@ -7,6 +7,12 @@ export interface ProductCategory {
   isActive?: boolean;
 }
 
+export interface ProductVendorSummary {
+  id: string;
+  storeName: string;
+  slug?: string;
+}
+
 export interface Product {
   id: string;
   name: string;
@@ -16,6 +22,7 @@ export interface Product {
   vendorBasePrice?: number | null;
   vendorBaseDiscountPrice?: number | null;
   vendorId?: string | null;
+  vendor?: ProductVendorSummary | null;
   discountPrice?: number;
   stockQuantity: number;
   sku: string;
