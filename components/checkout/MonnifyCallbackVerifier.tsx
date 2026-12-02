@@ -42,6 +42,7 @@ function VerifierContent({
   const [resolvedReason, setResolvedReason] =
     useState<PaymentReason>(inferredFlow);
   const [orderId, setOrderId] = useState<string | null>(null);
+  const [checkoutGroupId, setCheckoutGroupId] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   useEffect(() => {
@@ -57,6 +58,7 @@ function VerifierContent({
         if (res.status === "PAID" || res.status === "OVERPAID") {
           setVerified(true);
           if (res.orderId) setOrderId(res.orderId);
+          if (res.checkoutGroupId) setCheckoutGroupId(res.checkoutGroupId);
 
           if (flow === "ORDER_CHECKOUT") {
             await clearCart();
@@ -136,6 +138,8 @@ function VerifierContent({
       );
     }
 
+    const isMultiStoreBatch = Boolean(checkoutGroupId);
+
     return (
       <div className="min-h-[70vh] bg-white font-sans text-[#151413] flex items-center justify-center px-4">
         <div className="max-w-md w-full py-12 px-6 bg-[#FAF9F6] border border-[#EAE8E4] rounded-lg text-center flex flex-col items-center gap-4 shadow-xs">
@@ -146,16 +150,25 @@ function VerifierContent({
             Payment Successful
           </span>
           <h1 className="font-heading text-2xl font-bold uppercase tracking-tight text-[#151413]">
-            Order Confirmed!
+            {isMultiStoreBatch
+              ? "Multi-Store Orders Confirmed!"
+              : "Order Confirmed!"}
           </h1>
           <p className="text-xs text-[#76726E] leading-relaxed">
-            Thank you for shopping with GlobexMall. Your payment has been
-            verified and your order is currently being processed.
+            {isMultiStoreBatch
+              ? "Thank you for shopping with GlobexMall. Your payment has been verified and each vendor store has received its order to fulfill independently."
+              : "Thank you for shopping with GlobexMall. Your payment has been verified and your order is currently being processed."}
           </p>
-          {orderId && (
+          {checkoutGroupId ? (
             <span className="text-[11px] font-mono bg-white px-3 py-1.5 border border-[#EAE8E4] rounded-md text-[#151413]">
-              Order Ref: {orderId}
+              Batch Ref: {checkoutGroupId}
             </span>
+          ) : (
+            orderId && (
+              <span className="text-[11px] font-mono bg-white px-3 py-1.5 border border-[#EAE8E4] rounded-md text-[#151413]">
+                Order Ref: {orderId}
+              </span>
+            )
           )}
           <div className="flex flex-col sm:flex-row gap-3 mt-4 w-full">
             <Link

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
 import Cookies from "js-cookie";
 import { FiArrowLeft, FiShoppingBag, FiAlertTriangle } from "react-icons/fi";
@@ -9,104 +9,121 @@ import { useCart } from "@/context/CartContext";
 import CheckoutForm, {
   ShippingAddressData,
 } from "@/components/checkout/CheckoutForm";
-import OrderSummaryCard from "@/components/checkout/OrderSummaryCard";
+import OrderSummaryCard, {
+  StoreShippingBreakdown,
+} from "@/components/checkout/OrderSummaryCard";
 import { apiClient, paymentsApi } from "@/lib/api-client";
+import { ordersApi } from "@/lib/api/orders-api";
 import { UserProfile } from "@/lib/api/auth-api";
 import { AddressPayload } from "@/lib/api/users-api";
 import { vendorApi } from "@/lib/api/vendor-api";
 import { systemConfigApi } from "@/lib/api/system-config-api";
+import { groupCartItemsByVendor } from "@/lib/utils/cart-grouping";
 
 const TOKEN_COOKIE_NAME =
   process.env.NEXT_PUBLIC_AUTH_TOKEN_COOKIE_NAME || "dawang_token";
 
 export default function CheckoutPage() {
-  const { cart, subtotal, isMounted } = useCart();
+  const { cart, isMounted } = useCart();
   const [isProcessing, setIsProcessing] = useState(false);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
 
-  const [vendorId, setVendorId] = useState<string | undefined>(undefined);
+  const vendorGroups = useMemo(() => groupCartItemsByVendor(cart), [cart]);
+  const isMultiVendor = vendorGroups.length > 1;
+  const singleVendorId =
+    !isMultiVendor && vendorGroups[0]?.vendorId
+      ? vendorGroups[0].vendorId
+      : undefined;
+
+  const [subdomainVendorId, setSubdomainVendorId] = useState<
+    string | undefined
+  >(undefined);
+  const effectiveSingleVendorId =
+    singleVendorId ||
+    (!isMultiVendor && !vendorGroups[0]?.vendorId
+      ? subdomainVendorId
+      : undefined);
+
   const [availableStates, setAvailableStates] = useState<
     Array<{ state: string; fee: number }>
   >([]);
   const [selectedState, setSelectedState] = useState<string>("Rivers");
+  const [storeShippingBreakdowns, setStoreShippingBreakdowns] = useState<
+    StoreShippingBreakdown[]
+  >([]);
   const [shippingFee, setShippingFee] = useState<number>(5000);
-  const [deliverySupported, setDeliverySupported] = useState<boolean>(true);
+  const [unsupportedStores, setUnsupportedStores] = useState<string[]>([]);
   const [checkingShipping, setCheckingShipping] = useState<boolean>(false);
 
-  // Detect vendorId from cart items or current storefront subdomain
+  // Detect subdomain vendor only when cart has no explicit vendorId
   useEffect(() => {
-    let active = true;
+    if (vendorGroups.length > 0 && vendorGroups[0].vendorId) {
+      return;
+    }
 
-    const resolveVendor = async () => {
-      const cartVendorId = cart[0]?.product?.vendorId || undefined;
-      if (cartVendorId) {
-        if (active) setVendorId(cartVendorId);
-        return;
+    let active = true;
+    const resolveSubdomainVendor = async () => {
+      if (typeof window === "undefined") return;
+      const host = window.location.hostname;
+      const rootDomain =
+        process.env.NEXT_PUBLIC_ROOT_DOMAIN || "globexmall.com";
+      let slug = "";
+
+      if (host.endsWith(".localhost") && host !== "localhost") {
+        slug = host.replace(".localhost", "");
+      } else if (
+        host.endsWith(`.${rootDomain}`) &&
+        host !== rootDomain &&
+        host !== `www.${rootDomain}`
+      ) {
+        slug = host.replace(`.${rootDomain}`, "");
       }
 
-      if (typeof window !== "undefined") {
-        const host = window.location.hostname;
-        const rootDomain =
-          process.env.NEXT_PUBLIC_ROOT_DOMAIN || "globexmall.com";
-        let slug = "";
-
-        if (host.endsWith(".localhost") && host !== "localhost") {
-          slug = host.replace(".localhost", "");
-        } else if (
-          host.endsWith(`.${rootDomain}`) &&
-          host !== rootDomain &&
-          host !== `www.${rootDomain}`
-        ) {
-          slug = host.replace(`.${rootDomain}`, "");
-        }
-
-        if (slug) {
-          try {
-            const store = await vendorApi.getStorefrontBySlug(slug);
-            if (active && store?.id) {
-              setVendorId(store.id);
-            }
-          } catch {
-            // fallback to platform checkout
+      if (slug) {
+        try {
+          const store = await vendorApi.getStorefrontBySlug(slug);
+          if (active && store?.id) {
+            setSubdomainVendorId(store.id);
           }
+        } catch {
+          // fallback to platform checkout
         }
       }
     };
 
-    resolveVendor();
+    resolveSubdomainVendor();
     return () => {
       active = false;
     };
-  }, [cart]);
+  }, [vendorGroups]);
 
-  // Load supported states & fees for the active vendor (or global flat rate fallback)
+  // Load supported states for single-vendor checkout
   useEffect(() => {
-    let active = true;
+    if (isMultiVendor || !effectiveSingleVendorId) {
+      return;
+    }
 
-    const loadShippingOptions = async () => {
+    let active = true;
+    const loadSingleVendorStates = async () => {
       try {
-        if (vendorId) {
-          const opts = await vendorApi.getShippingOptions(vendorId);
-          if (!active) return;
-          setAvailableStates(opts.states || []);
-        } else {
-          const cfg = await systemConfigApi.getPublicConfig().catch(() => null);
-          if (!active) return;
-          const flat = Number(cfg?.defaultFlatShippingFee ?? 5000);
-          setShippingFee(subtotal >= 150000 || subtotal === 0 ? 0 : flat);
-          setAvailableStates([]);
-        }
+        const opts = await vendorApi.getShippingOptions(
+          effectiveSingleVendorId,
+        );
+        if (active) setAvailableStates(opts.states || []);
       } catch {
         if (active) setAvailableStates([]);
       }
     };
 
-    loadShippingOptions();
+    loadSingleVendorStates();
     return () => {
       active = false;
     };
-  }, [vendorId, subtotal]);
+  }, [isMultiVendor, effectiveSingleVendorId]);
+
+  const activeAvailableStates =
+    isMultiVendor || !effectiveSingleVendorId ? [] : availableStates;
 
   // Fetch user profile & default address
   useEffect(() => {
@@ -170,42 +187,79 @@ export default function CheckoutPage() {
     };
   }, []);
 
-  // Fetch live state shipping rate whenever vendorId or selectedState changes
+  // Calculate live state shipping fees across all store groups in the bag
   useEffect(() => {
-    if (!selectedState) return;
+    if (!selectedState || vendorGroups.length === 0) return;
     let active = true;
 
-    const fetchShipping = async () => {
-      if (!vendorId) {
-        if (active) {
-          setDeliverySupported(true);
-        }
-        return;
-      }
-
+    const fetchAllStoreShipping = async () => {
       try {
         if (active) setCheckingShipping(true);
-        const res = await vendorApi.getShippingFeeForState(
-          vendorId,
-          selectedState,
+
+        const cfg = await systemConfigApi.getPublicConfig().catch(() => null);
+        const defaultFlat = Number(cfg?.defaultFlatShippingFee ?? 5000);
+        const freeThreshold = Number(cfg?.minFreeDeliveryFare ?? 150000);
+
+        const results = await Promise.all(
+          vendorGroups.map(async (group): Promise<StoreShippingBreakdown> => {
+            const targetVendorId =
+              group.vendorId ||
+              (!isMultiVendor ? subdomainVendorId : undefined);
+
+            if (!targetVendorId) {
+              const fee =
+                group.subtotal >= freeThreshold || group.subtotal === 0
+                  ? 0
+                  : defaultFlat;
+              return {
+                key: group.key,
+                storeName: group.storeName,
+                fee,
+                supported: true,
+              };
+            }
+
+            try {
+              const res = await vendorApi.getShippingFeeForState(
+                targetVendorId,
+                selectedState,
+              );
+              return {
+                key: group.key,
+                storeName: group.storeName,
+                fee: res.supported ? Number(res.fee) || 0 : 0,
+                supported: res.supported,
+              };
+            } catch {
+              return {
+                key: group.key,
+                storeName: group.storeName,
+                fee: 0,
+                supported: true,
+              };
+            }
+          }),
         );
+
         if (!active) return;
-        setDeliverySupported(res.supported);
-        setShippingFee(res.supported ? Number(res.fee) || 0 : 0);
-      } catch {
-        if (!active) return;
-        setDeliverySupported(true);
-        setShippingFee(0);
+
+        setStoreShippingBreakdowns(results);
+        setUnsupportedStores(
+          results.filter((r) => !r.supported).map((r) => r.storeName),
+        );
+        setShippingFee(
+          results.reduce((sum, r) => sum + (r.supported ? r.fee : 0), 0),
+        );
       } finally {
         if (active) setCheckingShipping(false);
       }
     };
 
-    fetchShipping();
+    fetchAllStoreShipping();
     return () => {
       active = false;
     };
-  }, [vendorId, selectedState]);
+  }, [vendorGroups, selectedState, isMultiVendor, subdomainVendorId]);
 
   const handleCheckoutSubmit = async (shippingData: ShippingAddressData) => {
     if (cart.length === 0) {
@@ -217,46 +271,53 @@ export default function CheckoutPage() {
       setSelectedState(shippingData.state);
     }
 
-    if (!deliverySupported) {
+    if (unsupportedStores.length > 0) {
       toast.error(
-        `This store does not currently deliver to ${shippingData.state}. Please choose a supported state.`,
+        `${unsupportedStores.join(", ")} ${unsupportedStores.length === 1 ? "does" : "do"} not deliver to ${shippingData.state}. Please remove those items or choose another state.`,
       );
       return;
     }
 
+    const shippingAddress = {
+      firstName: shippingData.firstName,
+      lastName: shippingData.lastName,
+      email: shippingData.email,
+      phone: shippingData.phone,
+      streetAddress: shippingData.streetAddress,
+      city: shippingData.city,
+      state: shippingData.state,
+    };
+
+    const itemsPayload = cart.map((item) => ({
+      productId: item.product.id,
+      quantity: item.quantity,
+      selectedSize: item.selectedSize || undefined,
+      selectedColor: item.selectedColor || undefined,
+    }));
+
     try {
       setIsProcessing(true);
 
-      const orderPayload = {
-        vendorId,
-        shippingAddress: {
-          firstName: shippingData.firstName,
-          lastName: shippingData.lastName,
-          email: shippingData.email,
-          phone: shippingData.phone,
-          streetAddress: shippingData.streetAddress,
-          city: shippingData.city,
-          state: shippingData.state,
-        },
-        items: cart.map((item) => ({
-          productId: item.product.id,
-          quantity: item.quantity,
-          selectedSize: item.selectedSize || undefined,
-          selectedColor: item.selectedColor || undefined,
-        })),
-      };
+      toast.info(
+        isMultiVendor
+          ? `Creating orders across ${vendorGroups.length} stores...`
+          : "Registering your order...",
+      );
 
-      toast.info("Registering your order...");
-      const order = await apiClient.createOrder(orderPayload);
+      const checkoutRes = await ordersApi.createOrder({
+        vendorId: effectiveSingleVendorId,
+        shippingAddress,
+        items: itemsPayload,
+      });
 
-      if (!order?.id) {
+      if (!checkoutRes?.id) {
         throw new Error("Failed to generate order reference.");
       }
 
       toast.info("Connecting to payment gateway...");
       const paymentData = await paymentsApi.initializeMonnify({
         reason: "ORDER_CHECKOUT",
-        orderId: order.id,
+        orderId: checkoutRes.id,
       });
 
       if (paymentData?.checkoutUrl) {
@@ -314,7 +375,7 @@ export default function CheckoutPage() {
       <div className="bg-[#FAF9F6] border-b border-[#EAE8E4] py-8 px-4 sm:px-8">
         <div className="max-w-7xl mx-auto flex flex-col items-center text-center gap-2">
           <span className="text-[10px] font-bold text-[#C4956A] uppercase tracking-[0.25em]">
-            Express Checkout
+            {isMultiVendor ? "Multi-Store Checkout" : "Express Checkout"}
           </span>
           <h1 className="font-heading text-2xl sm:text-3xl font-bold uppercase tracking-tight">
             Secure Payment
@@ -323,14 +384,15 @@ export default function CheckoutPage() {
       </div>
 
       <div className="max-w-7xl mx-auto px-4 sm:px-8 py-8 sm:py-12">
-        {!deliverySupported && (
+        {unsupportedStores.length > 0 && (
           <div className="mb-6 p-4 rounded-lg bg-rose-50 border border-rose-200 flex items-center gap-3 text-xs text-rose-800">
             <FiAlertTriangle className="w-5 h-5 text-rose-600 shrink-0" />
             <span>
-              <strong>Delivery Unavailable for {selectedState}:</strong> This
-              vendor has not enabled shipping to{" "}
-              <strong>{selectedState}</strong>. Please select another delivery
-              state.
+              <strong>Delivery Unavailable for {selectedState}:</strong>{" "}
+              <strong>{unsupportedStores.join(", ")}</strong>{" "}
+              {unsupportedStores.length === 1 ? "has" : "have"} not enabled
+              shipping to <strong>{selectedState}</strong>. Please select
+              another delivery state or edit your bag.
             </span>
           </div>
         )}
@@ -342,13 +404,18 @@ export default function CheckoutPage() {
               isProcessing={isProcessing || checkingShipping}
               isLoggedIn={isLoggedIn}
               user={userProfile}
-              availableStates={availableStates}
+              availableStates={activeAvailableStates}
+              isMultiVendor={isMultiVendor}
               onStateChange={(st: string) => setSelectedState(st)}
             />
           </div>
 
           <div className="lg:col-span-5">
-            <OrderSummaryCard shippingFee={shippingFee} />
+            <OrderSummaryCard
+              shippingFee={shippingFee}
+              storeShippingBreakdowns={storeShippingBreakdowns}
+              selectedState={selectedState}
+            />
           </div>
         </div>
       </div>

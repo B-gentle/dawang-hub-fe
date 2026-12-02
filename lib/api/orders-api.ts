@@ -56,6 +56,7 @@ export interface ShipmentCheckpoint {
 
 export interface OrderResponse {
   id: string;
+  checkoutGroupId?: string | null;
   totalAmount: number;
   shippingFee?: number;
   vendorPayoutAmount?: number;
@@ -79,6 +80,13 @@ export interface OrderResponse {
     slug?: string;
   } | null;
   createdAt: string;
+}
+
+export interface CheckoutOrderResponse extends OrderResponse {
+  checkoutGroupId: string;
+  orders: OrderResponse[];
+  groupTotalAmount: number;
+  isMultiVendor: boolean;
 }
 
 export interface PaginatedOrdersResponse {
@@ -112,10 +120,15 @@ export interface UpdateOrderStatusPayload {
 
 export const ordersApi = {
   createOrder: (payload: CreateOrderPayload) =>
-    fetcher<OrderResponse>("/orders/checkout", {
+    fetcher<CheckoutOrderResponse>("/orders/checkout", {
       method: "POST",
       body: JSON.stringify(payload),
     }),
+
+  getOrdersByCheckoutGroup: (checkoutGroupId: string) =>
+    fetcher<OrderResponse[]>(
+      `/orders/checkout-group/${encodeURIComponent(checkoutGroupId)}`,
+    ),
 
   getUserOrders: (params?: GetOrdersParams) => {
     const searchParams = new URLSearchParams();

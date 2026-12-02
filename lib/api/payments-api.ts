@@ -16,6 +16,7 @@ export interface ResolvedBankAccount {
 export interface InitializeMonnifyPayload {
   reason: PaymentReason;
   orderId?: string;
+  checkoutGroupId?: string;
   planId?: string;
   draftId?: string;
 }
@@ -33,6 +34,7 @@ export interface VerifyMonnifyResponse {
   paymentReference: string;
   amountPaid: number;
   orderId?: string;
+  checkoutGroupId?: string;
 }
 
 export const paymentsApi = {

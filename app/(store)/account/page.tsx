@@ -397,13 +397,20 @@ export default function AccountPage() {
                       >
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div>
-                            <Link
-                              href={`/account/orders/${order.id}`}
-                              className="font-mono font-bold text-[#151413] hover:text-[#C4956A] underline"
-                            >
-                              Order #{order.id.slice(0, 8).toUpperCase()}
-                            </Link>
-                            <p className="text-[11px] text-[#76726E]">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <Link
+                                href={`/account/orders/${order.id}`}
+                                className="font-mono font-bold text-[#151413] hover:text-[#C4956A] underline"
+                              >
+                                Order #{order.id.slice(0, 8).toUpperCase()}
+                              </Link>
+                              {order.vendor?.storeName && (
+                                <span className="text-[10px] font-bold uppercase tracking-wider text-[#C4956A] bg-[#FAF9F6] border border-[#EAE8E4] px-2 py-0.5 rounded-xs">
+                                  {order.vendor.storeName}
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-[11px] text-[#76726E] mt-0.5">
                               Status:{" "}
                               <strong className="text-[#C4956A]">
                                 {order.status.replace("_", " ")}
@@ -495,7 +502,7 @@ export default function AccountPage() {
                     className="bg-white border border-[#EAE8E4] rounded-lg p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-xs hover:border-[#C4956A] transition-colors"
                   >
                     <div className="flex flex-col gap-1">
-                      <div className="flex items-center gap-2.5 flex-wrap">
+                      <div className="flex items-center gap-2 flex-wrap">
                         <span className="font-mono font-bold text-sm text-[#151413]">
                           #{order.id.slice(0, 8).toUpperCase()}
                         </span>
@@ -506,6 +513,17 @@ export default function AccountPage() {
                         >
                           {order.status.replace("_", " ")}
                         </span>
+                        {order.vendor?.storeName && (
+                          <span className="px-2 py-0.5 rounded-xs text-[10px] font-bold uppercase tracking-wider bg-[#FAF9F6] text-[#C4956A] border border-[#EAE8E4]">
+                            {order.vendor.storeName}
+                          </span>
+                        )}
+                        {order.checkoutGroupId && (
+                          <span className="px-2 py-0.5 rounded-xs text-[10px] font-mono text-[#76726E] bg-[#FAF9F6] border border-[#EAE8E4]">
+                            Multi-Store #
+                            {order.checkoutGroupId.slice(0, 6).toUpperCase()}
+                          </span>
+                        )}
                       </div>
                       <p className="text-[#76726E]">
                         {new Date(order.createdAt).toLocaleDateString()} •{" "}

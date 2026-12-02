@@ -160,11 +160,19 @@ export default function CustomerOrderDetailsPage() {
               <h1 className="font-heading text-2xl font-bold mt-0.5">
                 #{order.id.slice(0, 8).toUpperCase()}
               </h1>
-              {order.vendor?.storeName && (
-                <p className="text-xs text-[#76726E] mt-1">
-                  Storefront: <strong>{order.vendor.storeName}</strong>
-                </p>
-              )}
+              <div className="flex flex-wrap items-center gap-2 mt-1">
+                {order.vendor?.storeName && (
+                  <p className="text-xs text-[#76726E]">
+                    Storefront: <strong>{order.vendor.storeName}</strong>
+                  </p>
+                )}
+                {order.checkoutGroupId && (
+                  <span className="text-[10px] font-mono text-[#76726E] bg-[#FAF9F6] border border-[#EAE8E4] px-2 py-0.5 rounded-xs">
+                    Multi-Store Batch #
+                    {order.checkoutGroupId.slice(0, 8).toUpperCase()}
+                  </span>
+                )}
+              </div>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">

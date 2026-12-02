@@ -39,6 +39,7 @@ export interface CheckoutFormProps {
   user?: UserProfileData | null;
   onStateChange?: (state: string) => void;
   availableStates?: Array<{ state: string; fee: number }>;
+  isMultiVendor?: boolean;
 }
 
 const DEFAULT_NIGERIAN_STATES = [
@@ -88,6 +89,7 @@ export default function CheckoutForm({
   user,
   onStateChange,
   availableStates,
+  isMultiVendor = false,
 }: CheckoutFormProps) {
   const [formData, setFormData] = useState<ShippingAddressData>({
     firstName: "",
@@ -100,10 +102,12 @@ export default function CheckoutForm({
     orderNotes: "",
   });
 
-  const stateOptions =
-    availableStates && availableStates.length > 0
-      ? availableStates
-      : DEFAULT_NIGERIAN_STATES.map((state) => ({ state, fee: 5000 }));
+  const hasVendorStates =
+    !isMultiVendor && availableStates && availableStates.length > 0;
+
+  const stateOptions = hasVendorStates
+    ? availableStates
+    : DEFAULT_NIGERIAN_STATES.map((state) => ({ state, fee: 5000 }));
 
   useEffect(() => {
     if (user) {
@@ -126,9 +130,9 @@ export default function CheckoutForm({
     }
   }, [user]);
 
-  // If vendor restricts shipping to specific states and current formData.state isn't in that list, snap to the first supported state
+  // For single-vendor checkout, snap to first supported state if current selection isn't enabled
   useEffect(() => {
-    if (!availableStates || availableStates.length === 0) return;
+    if (!hasVendorStates || !availableStates) return;
     const isCurrentSupported = availableStates.some(
       (s) => s.state.toLowerCase() === formData.state.toLowerCase(),
     );
@@ -139,7 +143,7 @@ export default function CheckoutForm({
         onStateChange?.(fallbackState);
       });
     }
-  }, [availableStates, formData.state, onStateChange]);
+  }, [hasVendorStates, availableStates, formData.state, onStateChange]);
 
   const handleChange = (
     e: React.ChangeEvent<
@@ -308,14 +312,19 @@ export default function CheckoutForm({
               onChange={handleChange}
               className="w-full px-3.5 py-2.5 bg-[#FAF9F6] border border-[#EAE8E4] rounded-md text-xs text-[#151413] focus:outline-hidden focus:border-[#C4956A]"
             >
-              {stateOptions.map((item) => (
-                <option key={item.state} value={item.state}>
-                  {item.state === "FCT - Abuja" || item.state === "FCT"
+              {stateOptions.map((item) => {
+                const stateLabel =
+                  item.state === "FCT - Abuja" || item.state === "FCT"
                     ? "Abuja (FCT)"
-                    : `${item.state} State`}{" "}
-                  (₦{Number(item.fee || 0).toLocaleString()})
-                </option>
-              ))}
+                    : `${item.state} State`;
+                return (
+                  <option key={item.state} value={item.state}>
+                    {hasVendorStates
+                      ? `${stateLabel} (₦${Number(item.fee || 0).toLocaleString()})`
+                      : stateLabel}
+                  </option>
+                );
+              })}
             </select>
           </div>
         </div>
