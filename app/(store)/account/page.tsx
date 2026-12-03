@@ -260,12 +260,20 @@ export default function AccountPage() {
               My Account
             </h1>
           </div>
-          <button
-            onClick={handleLogout}
-            className="px-4 py-2 border border-[#EAE8E4] bg-white rounded-md text-xs font-bold uppercase tracking-wider text-[#151413] hover:bg-[#151413] hover:text-white transition-colors flex items-center gap-2 cursor-pointer"
-          >
-            <FiLogOut className="w-4 h-4" /> Sign Out
-          </button>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <Link
+              href="/shop"
+              className="px-4 py-2 bg-[#151413] text-white rounded-md text-xs font-bold uppercase tracking-wider hover:bg-[#2A2725] transition-colors flex items-center gap-2"
+            >
+              <FiShoppingBag className="w-4 h-4 text-[#C4956A]" /> Go to Shop
+            </Link>
+            <button
+              onClick={handleLogout}
+              className="px-4 py-2 border border-[#EAE8E4] bg-white rounded-md text-xs font-bold uppercase tracking-wider text-[#151413] hover:bg-[#151413] hover:text-white transition-colors flex items-center gap-2 cursor-pointer"
+            >
+              <FiLogOut className="w-4 h-4" /> Sign Out
+            </button>
+          </div>
         </div>
       </div>
 
@@ -491,8 +499,17 @@ export default function AccountPage() {
                 Loading orders...
               </div>
             ) : orders.length === 0 ? (
-              <div className="bg-[#FAF9F6] border border-[#EAE8E4] rounded-md p-8 text-center text-xs text-[#76726E]">
-                You haven&apos;t placed any orders yet.
+              <div className="bg-[#FAF9F6] border border-[#EAE8E4] rounded-md p-8 text-center flex flex-col items-center gap-3">
+                <p className="text-xs text-[#76726E]">
+                  You haven&apos;t placed any orders yet.
+                </p>
+                <Link
+                  href="/shop"
+                  className="px-4 py-2 bg-[#151413] text-white text-[11px] font-bold uppercase tracking-wider rounded-md hover:bg-[#2A2725] transition-colors inline-flex items-center gap-1.5"
+                >
+                  Start Shopping{" "}
+                  <FiArrowRight className="w-3.5 h-3.5 text-[#C4956A]" />
+                </Link>
               </div>
             ) : (
               <div className="flex flex-col gap-3">
