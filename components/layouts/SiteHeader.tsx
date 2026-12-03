@@ -158,50 +158,39 @@ const SiteHeader = ({
       )}
 
       {/* Main Header Bar */}
-      <div className="max-w-7xl mx-auto px-3 sm:px-6 h-16 sm:h-20 flex justify-between items-center gap-2 sm:gap-4">
-        {/* Mobile Left / Desktop Left */}
-        <div className="flex items-center gap-2 sm:gap-3">
-          <button
-            onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-            className="md:hidden p-1.5 text-[#151413] transition-colors focus:outline-hidden cursor-pointer"
-            aria-label="Toggle navigation menu"
-          >
-            {isMobileMenuOpen ? (
-              <FiX className="w-6 h-6" />
-            ) : (
-              <FiMenu className="w-6 h-6" />
-            )}
-          </button>
+      <div className="max-w-7xl mx-auto px-3 sm:px-6 h-[72px] sm:h-20 flex justify-between items-center gap-2 sm:gap-4">
+        {/* Left Section: Primary Logo Home Button (Larger Logo-only on mobile, Logo + Stacked Name on sm+) */}
+        <Link
+          href="/"
+          aria-label={`${activeConfig.siteName} Home`}
+          className="flex items-center gap-2.5 py-1 pr-2 -ml-1 sm:ml-0 rounded-md active:scale-95 transition-transform shrink-0"
+        >
+          <div className="relative w-14 h-14 sm:w-16 sm:h-16 overflow-hidden shrink-0">
+            <Image
+              src={activeConfig.logoUrl || "/logo-nobg.png"}
+              alt={`${activeConfig.siteName} Logo`}
+              fill
+              className="object-contain"
+              priority
+              unoptimized={Boolean(activeConfig.logoUrl)}
+            />
+          </div>
 
-          {/* Desktop Logo & Stacked Two-Line Site Name */}
-          <Link href="/" className="hidden sm:flex items-center gap-2">
-            <div className="relative w-14 h-14 overflow-hidden shrink-0">
-              <Image
-                src={activeConfig.logoUrl || "/logo-nobg.png"}
-                alt={`${activeConfig.siteName} Logo`}
-                fill
-                className="object-contain"
-                priority
-                unoptimized={Boolean(activeConfig.logoUrl)}
-              />
-            </div>
-
-            <div className="flex flex-col">
-              <span
-                className="font-heading text-lg font-bold tracking-[0.18em] leading-none uppercase"
-                style={{ color: primaryColor }}
-              >
-                {mainTitle}
-              </span>
-              <span
-                className="text-[7.5px] font-bold tracking-[0.25em] uppercase mt-0.5"
-                style={{ color: accentColor }}
-              >
-                {subTitle}
-              </span>
-            </div>
-          </Link>
-        </div>
+          <div className="hidden sm:flex flex-col">
+            <span
+              className="font-heading text-lg font-bold tracking-[0.18em] leading-none uppercase"
+              style={{ color: primaryColor }}
+            >
+              {mainTitle}
+            </span>
+            <span
+              className="text-[7.5px] font-bold tracking-[0.25em] uppercase mt-0.5"
+              style={{ color: accentColor }}
+            >
+              {subTitle}
+            </span>
+          </div>
+        </Link>
 
         {/* Center Section: Navigation Links (Desktop) */}
         <nav className="hidden md:flex items-center gap-8 text-[11px] font-semibold tracking-[0.18em] uppercase text-[#151413]">
@@ -230,8 +219,8 @@ const SiteHeader = ({
           ))}
         </nav>
 
-        {/* Desktop Right Section */}
-        <div className="hidden sm:flex items-center gap-4 text-[#151413]">
+        {/* Right Section: Desktop Utility Icons */}
+        <div className="hidden md:flex items-center gap-4 text-[#151413]">
           <Link
             href="/shop"
             className="p-1.5 transition-colors cursor-pointer"
@@ -265,34 +254,33 @@ const SiteHeader = ({
           </button>
         </div>
 
-        {/* Mobile Right Section */}
-        <div className="flex sm:hidden items-center gap-0.5">
-          <Link href="/" className="flex items-center">
-            <div className="relative w-14 h-14 overflow-hidden shrink-0">
-              <Image
-                src={activeConfig.logoUrl || "/logo-nobg.png"}
-                alt={`${activeConfig.siteName} Logo`}
-                fill
-                className="object-contain"
-                priority
-                unoptimized={Boolean(activeConfig.logoUrl)}
-              />
-            </div>
-          </Link>
-
+        {/* Right Section: Mobile Cart + Menu Button */}
+        <div className="flex md:hidden items-center gap-1 text-[#151413]">
           <button
             onClick={openCart}
-            className="p-1 text-[#151413] transition-colors relative cursor-pointer"
+            className="p-2 transition-colors relative cursor-pointer"
             aria-label="Shopping Bag"
           >
             <FiShoppingBag className="w-5 h-5" />
             {isMounted && totalItems > 0 && (
               <span
-                className="absolute -top-1 -right-1 text-white text-[9px] font-bold rounded-full w-4 h-4 flex items-center justify-center border border-white"
+                className="absolute top-0.5 right-0.5 text-white text-[9px] font-bold rounded-full w-4 h-4 flex items-center justify-center border border-white"
                 style={{ backgroundColor: primaryColor }}
               >
                 {totalItems}
               </span>
+            )}
+          </button>
+
+          <button
+            onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+            className="p-2 -mr-1 transition-colors focus:outline-hidden cursor-pointer"
+            aria-label="Toggle navigation menu"
+          >
+            {isMobileMenuOpen ? (
+              <FiX className="w-6 h-6" />
+            ) : (
+              <FiMenu className="w-6 h-6" />
             )}
           </button>
         </div>
