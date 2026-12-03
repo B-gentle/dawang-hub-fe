@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { FiEye, FiEyeOff } from "react-icons/fi";
 import { authApi } from "@/lib/api/auth-api";
+import { vendorApi } from "@/lib/api/vendor-api";
 import { getSafeRedirect, withRedirect } from "@/lib/utils/redirect";
 
 function LoginForm() {
@@ -29,8 +30,13 @@ function LoginForm() {
       const user = response.user as typeof response.user & {
         vendor?: unknown;
       };
-      const hasVendorAccount =
-        user.role === "vendor" || Boolean(user.vendor);
+
+      let hasVendorAccount = user.role === "vendor" || Boolean(user.vendor);
+
+      if (!hasVendorAccount && user.role !== "admin") {
+        const store = await vendorApi.getMyStore().catch(() => null);
+        hasVendorAccount = Boolean(store?.id);
+      }
 
       const isSetupOrAuthRedirect =
         redirectTo === "/vendor/setup" ||
@@ -42,7 +48,11 @@ function LoginForm() {
 
       if (hasVendorAccount && (!redirectTo || isSetupOrAuthRedirect)) {
         router.push("/vendor/dashboard");
-      } else if (redirectTo && !redirectTo.startsWith("/register") && !redirectTo.startsWith("/login")) {
+      } else if (
+        redirectTo &&
+        !redirectTo.startsWith("/register") &&
+        !redirectTo.startsWith("/login")
+      ) {
         router.push(redirectTo);
       } else if (user.role === "admin") {
         router.push("/admin");

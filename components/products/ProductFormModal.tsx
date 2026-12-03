@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { LuX, LuUpload, LuLoader } from "react-icons/lu";
 import { Product, CreateProductInput } from "@/types/product";
@@ -33,13 +33,26 @@ export default function ProductFormModal({
   onFileSelect,
   onRemoveImage,
 }: ProductFormModalProps) {
-  // Derive string values directly during render
-  const sizeInput = Array.isArray(formData.sizes)
-    ? formData.sizes.join(", ")
-    : "";
-  const colorInput = Array.isArray(formData.colors)
-    ? formData.colors.join(", ")
-    : "";
+  const sessionKey = `${isOpen}-${editingProduct?.id ?? "new"}`;
+  const [rawInputs, setRawInputs] = useState<{
+    key: string;
+    sizes: string;
+    colors: string;
+  }>({ key: "", sizes: "", colors: "" });
+
+  const sizeInput =
+    rawInputs.key === sessionKey
+      ? rawInputs.sizes
+      : Array.isArray(formData.sizes)
+        ? formData.sizes.join(", ")
+        : "";
+
+  const colorInput =
+    rawInputs.key === sessionKey
+      ? rawInputs.colors
+      : Array.isArray(formData.colors)
+        ? formData.colors.join(", ")
+        : "";
 
   const currentImageCount = formData.images.length;
   const remainingSlots = Math.max(0, MAX_PRODUCT_IMAGES - currentImageCount);
@@ -47,6 +60,7 @@ export default function ProductFormModal({
 
   const handleSizesChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const val = e.target.value;
+    setRawInputs({ key: sessionKey, sizes: val, colors: colorInput });
     const parsed = val
       .split(",")
       .map((s) => s.trim())
@@ -56,6 +70,7 @@ export default function ProductFormModal({
 
   const handleColorsChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const val = e.target.value;
+    setRawInputs({ key: sessionKey, sizes: sizeInput, colors: val });
     const parsed = val
       .split(",")
       .map((c) => c.trim())

@@ -158,14 +158,14 @@ const SiteHeader = ({
       )}
 
       {/* Main Header Bar */}
-      <div className="max-w-7xl mx-auto px-3 sm:px-6 h-[72px] sm:h-20 flex justify-between items-center gap-2 sm:gap-4">
+      <div className="max-w-7xl mx-auto px-3 sm:px-6 h-18 sm:h-20 flex justify-between items-center gap-2 sm:gap-4">
         {/* Left Section: Primary Logo Home Button (Larger Logo-only on mobile, Logo + Stacked Name on sm+) */}
         <Link
           href="/"
           aria-label={`${activeConfig.siteName} Home`}
-          className="flex items-center gap-2.5 py-1 pr-2 -ml-1 sm:ml-0 rounded-md active:scale-95 transition-transform shrink-0"
+          className="flex items-center gap-1.5 py-1 pr-2 -ml-1 sm:ml-0 rounded-md active:scale-95 transition-transform shrink-0"
         >
-          <div className="relative w-14 h-14 sm:w-16 sm:h-16 overflow-hidden shrink-0">
+          <div className="relative w-16 h-16 sm:w-20 sm:h-20 overflow-hidden shrink-0">
             <Image
               src={activeConfig.logoUrl || "/logo-nobg.png"}
               alt={`${activeConfig.siteName} Logo`}
@@ -176,19 +176,21 @@ const SiteHeader = ({
             />
           </div>
 
-          <div className="hidden sm:flex flex-col">
+          <div className="hidden sm:inline-flex flex-col items-center w-fit -ml-1">
             <span
-              className="font-heading text-lg font-bold tracking-[0.18em] leading-none uppercase"
+              className="font-heading text-lg font-extrabold tracking-[0.18em] mr-[-0.18em] leading-none uppercase"
               style={{ color: primaryColor }}
             >
               {mainTitle}
             </span>
-            <span
-              className="text-[7.5px] font-bold tracking-[0.25em] uppercase mt-0.5"
-              style={{ color: accentColor }}
-            >
-              {subTitle}
-            </span>
+            {subTitle && (
+              <span
+                className="w-full text-center text-[8px] font-extrabold tracking-[0.5em] mr-[-0.5em] uppercase mt-1 leading-none"
+                style={{ color: accentColor }}
+              >
+                {subTitle}
+              </span>
+            )}
           </div>
         </Link>
 

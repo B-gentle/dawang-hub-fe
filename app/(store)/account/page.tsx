@@ -21,10 +21,12 @@ import {
   FiArrowRight,
   FiChevronLeft,
   FiChevronRight,
+  FiGrid,
 } from "react-icons/fi";
 import { toast } from "sonner";
 import { apiClient } from "@/lib/api-client";
 import { UserProfile } from "@/lib/api/auth-api";
+import { vendorApi, VendorProfile } from "@/lib/api/vendor-api";
 import { AddressPayload, UpdateProfilePayload } from "@/lib/api/users-api";
 import { ordersApi, OrderResponse } from "@/lib/api/orders-api";
 import AddressModal from "@/components/account/AddressModal";
@@ -55,6 +57,7 @@ export default function AccountPage() {
 
   const [loading, setLoading] = useState(true);
   const [profile, setProfile] = useState<UserProfile | null>(null);
+  const [vendorStore, setVendorStore] = useState<VendorProfile | null>(null);
   const [addresses, setAddresses] = useState<AddressPayload[]>([]);
 
   // Paginated orders state
@@ -104,14 +107,18 @@ export default function AccountPage() {
     }
 
     try {
-      const [meRes, addrRes] = await Promise.allSettled([
+      const [meRes, addrRes, storeRes] = await Promise.allSettled([
         apiClient.getMe(),
         apiClient.getAddresses(),
+        vendorApi.getMyStore(),
       ]);
 
       if (meRes.status === "fulfilled") setProfile(meRes.value as UserProfile);
       if (addrRes.status === "fulfilled" && Array.isArray(addrRes.value)) {
         setAddresses(addrRes.value as AddressPayload[]);
+      }
+      if (storeRes.status === "fulfilled" && storeRes.value) {
+        setVendorStore(storeRes.value);
       }
 
       await fetchOrdersPage(1);
@@ -242,6 +249,14 @@ export default function AccountPage() {
     );
   }
 
+  const profileWithVendor = profile as
+    (UserProfile & { vendor?: unknown }) | null;
+  const isVendor = Boolean(
+    profileWithVendor?.role === "vendor" ||
+    profileWithVendor?.vendor ||
+    vendorStore?.id,
+  );
+
   const awaitingConfirmationOrders = orders.filter((o) =>
     ["SHIPPED", "AWAITING_CONFIRMATION"].includes(o.status?.toUpperCase()),
   );
@@ -251,7 +266,7 @@ export default function AccountPage() {
     <div className="min-h-screen bg-white font-sans text-[#151413]">
       {/* Header Banner */}
       <div className="bg-[#FAF9F6] border-b border-[#EAE8E4] py-8 px-4 sm:px-8">
-        <div className="max-w-7xl mx-auto flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+        <div className="max-w-7xl mx-auto flex flex-col sm:flex-row justify-between items-stretch sm:items-center gap-4">
           <div>
             <span className="text-[10px] font-bold text-[#C4956A] uppercase tracking-[0.25em]">
               Customer Portal
@@ -260,16 +275,29 @@ export default function AccountPage() {
               My Account
             </h1>
           </div>
-          <div className="flex flex-wrap items-center gap-2.5">
+
+          <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2.5 w-full sm:w-auto">
+            {isVendor && (
+              <Link
+                href="/vendor/dashboard"
+                className="col-span-2 sm:col-span-1 justify-center px-4 py-2.5 sm:py-2 bg-[#151413] text-white rounded-md text-xs font-bold uppercase tracking-wider hover:bg-[#2A2725] transition-colors flex items-center gap-2"
+              >
+                <FiGrid className="w-4 h-4 text-[#C4956A]" /> Vendor Dashboard
+              </Link>
+            )}
             <Link
               href="/shop"
-              className="px-4 py-2 bg-[#151413] text-white rounded-md text-xs font-bold uppercase tracking-wider hover:bg-[#2A2725] transition-colors flex items-center gap-2"
+              className={`justify-center px-4 py-2.5 sm:py-2 rounded-md text-xs font-bold uppercase tracking-wider transition-colors flex items-center gap-2 ${
+                isVendor
+                  ? "border border-[#EAE8E4] bg-white text-[#151413] hover:border-[#C4956A]"
+                  : "bg-[#151413] text-white hover:bg-[#2A2725]"
+              }`}
             >
               <FiShoppingBag className="w-4 h-4 text-[#C4956A]" /> Go to Shop
             </Link>
             <button
               onClick={handleLogout}
-              className="px-4 py-2 border border-[#EAE8E4] bg-white rounded-md text-xs font-bold uppercase tracking-wider text-[#151413] hover:bg-[#151413] hover:text-white transition-colors flex items-center gap-2 cursor-pointer"
+              className="justify-center px-4 py-2.5 sm:py-2 border border-[#EAE8E4] bg-white rounded-md text-xs font-bold uppercase tracking-wider text-[#151413] hover:bg-[#151413] hover:text-white transition-colors flex items-center gap-2 cursor-pointer"
             >
               <FiLogOut className="w-4 h-4" /> Sign Out
             </button>
@@ -299,6 +327,12 @@ export default function AccountPage() {
                     <span className="text-xs text-[#76726E] flex items-center gap-1 mt-0.5">
                       <FiPhone className="w-3 h-3 text-[#C4956A]" />{" "}
                       {profile.phoneNumber}
+                    </span>
+                  )}
+                  {isVendor && vendorStore?.storeName && (
+                    <span className="mt-1.5 inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#C4956A] wrap-break-words">
+                      <FiGrid className="w-3 h-3 shrink-0" />
+                      <span>{vendorStore.storeName}</span>
                     </span>
                   )}
                 </div>
