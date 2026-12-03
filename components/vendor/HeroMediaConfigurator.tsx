@@ -12,6 +12,7 @@ interface HeroMediaConfiguratorProps {
   maxImages?: number;
   onHeroTypeChange: (type: HeroType) => void;
   onUploadImage: (file: File) => Promise<void> | void;
+  onUploadMultipleImages?: (files: File[]) => Promise<void> | void;
   onRemoveImage: (url: string) => Promise<void> | void;
   onVideoIdChange: (videoId: string) => void;
 }
@@ -24,6 +25,7 @@ export default function HeroMediaConfigurator({
   maxImages = 4,
   onHeroTypeChange,
   onUploadImage,
+  onUploadMultipleImages,
   onRemoveImage,
   onVideoIdChange,
 }: HeroMediaConfiguratorProps) {
@@ -54,7 +56,7 @@ export default function HeroMediaConfigurator({
               className="accent-[#C4956A]"
             />
             <LuImage className="w-4 h-4 text-[#C4956A]" />
-            <span className="font-bold">Image Carousel (Max {maxImages})</span>
+            <span className="font-bold">Image Grid (Max {maxImages})</span>
           </label>
 
           <label className="flex items-center gap-2 cursor-pointer p-3 bg-[#FAF9F6] border border-[#EAE8E4] rounded-md flex-1">
@@ -82,10 +84,12 @@ export default function HeroMediaConfigurator({
             images={heroImages}
             maxFiles={maxImages}
             uploading={uploading}
-            uploadLabel="Upload Image"
+            uploadLabel="Select Images"
+            helperText={`Select up to ${maxImages} banner images at once.`}
             layout="grid"
             objectFit="cover"
             onUpload={onUploadImage}
+            onUploadMultiple={onUploadMultipleImages}
             onRemove={onRemoveImage}
           />
         </div>

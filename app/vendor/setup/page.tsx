@@ -5,10 +5,6 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
   LuStore,
-  LuImage,
-  LuVideo,
-  LuUpload,
-  LuTrash2,
   LuMapPin,
   LuPhone,
   LuClock,
@@ -29,8 +25,10 @@ import { paymentsApi } from "@/lib/api/payments-api";
 import { StorefrontPreview } from "@/components/vendor/StorefrontPreview";
 import { BankAccountVerifier } from "@/components/vendor/BankAccountVerifier";
 import { VendorPlanCheckout } from "@/components/vendor/VendorPlanCheckout";
+import HeroMediaConfigurator from "@/components/vendor/HeroMediaConfigurator";
+import ImageDropzoneUploader from "@/components/ui/ImageDropzoneUploader";
 
-const DRAFT_STORAGE_KEY = "dawang_vendor_setup_draft";
+const DRAFT_STORAGE_KEY = "dawang_vendor_setup_draft_v2";
 
 interface StoreSetupFormData {
   siteName: string;
@@ -81,8 +79,8 @@ const COLOR_PRESETS = [
 ];
 
 const INITIAL_FORM_DATA: StoreSetupFormData = {
-  siteName: "AURA LUXURY",
-  slug: "aura-luxury",
+  siteName: "",
+  slug: "",
   tagline: "Fashion. Beauty. Lifestyle.",
   subtitle: "Welcome to the Experience",
   description: "Style that speaks, Quality that lasts",
@@ -91,10 +89,10 @@ const INITIAL_FORM_DATA: StoreSetupFormData = {
   backgroundColor: "#FAF9F6",
   heroType: HeroType.IMAGE,
   heroVideoId: "t1Nbqpse8kc",
-  contactAddress: "14 Admiralty Way, Lekki Phase 1",
-  location: "Lagos, Nigeria",
+  contactAddress: "",
+  location: "",
   businessHours: "Mon - Sat: 9:00 AM - 7:00 PM",
-  whatsappContact: "+2348000000000",
+  whatsappContact: "",
   minFreeDeliveryFare: 150000,
   bankCode: "",
   bankName: "",
@@ -152,7 +150,7 @@ export default function StoreSetupPage() {
           return;
         }
       } catch {
-        // Ignore if not loaded or unauthenticated (proxy handles unauthenticated redirects)
+        // Ignore if not loaded or unauthenticated
       }
 
       if (active) {
@@ -200,44 +198,52 @@ export default function StoreSetupPage() {
     }));
   };
 
-  const handleLogoSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    if (logoPreviewUrl) URL.revokeObjectURL(logoPreviewUrl);
+  const handleLogoUpload = useCallback((file: File) => {
+    setLogoPreviewUrl((prevUrl) => {
+      if (prevUrl) URL.revokeObjectURL(prevUrl);
+      return URL.createObjectURL(file);
+    });
     setLogoFile(file);
-    setLogoPreviewUrl(URL.createObjectURL(file));
-    e.target.value = "";
-  };
+  }, []);
 
-  const handleRemoveLogo = () => {
-    if (logoPreviewUrl) URL.revokeObjectURL(logoPreviewUrl);
+  const handleRemoveLogo = useCallback(() => {
+    setLogoPreviewUrl((prevUrl) => {
+      if (prevUrl) URL.revokeObjectURL(prevUrl);
+      return "";
+    });
     setLogoFile(null);
-    setLogoPreviewUrl("");
-  };
+  }, []);
 
-  const handleHeroImageSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  const handleUploadSingleHeroImage = useCallback((file: File) => {
+    setHeroItems((prev) => {
+      if (prev.length >= 4) {
+        toast.error("Maximum 4 banner images allowed");
+        return prev;
+      }
+      return [...prev, { file, previewUrl: URL.createObjectURL(file) }];
+    });
+  }, []);
 
-    if (heroItems.length >= 4) {
-      toast.error("Maximum 4 hero images allowed");
-      return;
-    }
+  const handleUploadMultipleHeroImages = useCallback((files: File[]) => {
+    setHeroItems((prev) => {
+      const remaining = 4 - prev.length;
+      const accepted = files.slice(0, remaining);
+      return [
+        ...prev,
+        ...accepted.map((file) => ({
+          file,
+          previewUrl: URL.createObjectURL(file),
+        })),
+      ];
+    });
+  }, []);
 
-    setHeroItems((prev) => [
-      ...prev,
-      { file, previewUrl: URL.createObjectURL(file) },
-    ]);
-    e.target.value = "";
-  };
-
-  const handleRemoveHeroImage = (previewUrl: string) => {
+  const handleRemoveHeroImage = useCallback((previewUrl: string) => {
     URL.revokeObjectURL(previewUrl);
     setHeroItems((prev) =>
       prev.filter((item) => item.previewUrl !== previewUrl),
     );
-  };
+  }, []);
 
   const handleProceedToPricing = (e: React.FormEvent) => {
     e.preventDefault();
@@ -339,8 +345,7 @@ export default function StoreSetupPage() {
   }
 
   const heroPreviewUrls = heroItems.map((i) => i.previewUrl);
-  const imageCount = heroPreviewUrls.length;
-  const rootDomain = process.env.NEXT_PUBLIC_ROOT_DOMAIN || "dawang.com";
+  const rootDomain = process.env.NEXT_PUBLIC_ROOT_DOMAIN || "globexmall.com";
   const isStep1Invalid =
     resolvingAccount || !resolvedAccountName || !termsAccepted;
 
@@ -460,7 +465,7 @@ export default function StoreSetupPage() {
                     placeholder="e.g., AURA LUXURY"
                     value={formData.siteName}
                     onChange={(e) => handleNameChange(e.target.value)}
-                    className="w-full px-3.5 py-2.5 bg-[#FAF9F6] border border-[#EAE8E4] rounded-md font-bold focus:outline-hidden focus:border-[#C4956A]"
+                    className="w-full px-3.5 py-2.5 bg-[#FAF9F6] border border-[#EAE8E4] rounded-md font-bold placeholder:font-normal placeholder:text-[#A39E98] focus:outline-hidden focus:border-[#C4956A]"
                   />
                 </div>
 
@@ -472,6 +477,7 @@ export default function StoreSetupPage() {
                     <input
                       type="text"
                       required
+                      placeholder="aura-luxury"
                       value={formData.slug}
                       onChange={(e) =>
                         setFormData((prev) => ({
@@ -481,7 +487,7 @@ export default function StoreSetupPage() {
                             .replace(/\s+/g, "-"),
                         }))
                       }
-                      className="w-full px-3.5 py-2.5 bg-transparent font-mono text-xs focus:outline-hidden"
+                      className="w-full px-3.5 py-2.5 bg-transparent font-mono text-xs placeholder:text-[#A39E98] focus:outline-hidden"
                     />
                     <span className="px-3 py-2.5 bg-[#EAE8E4]/50 text-[#76726E] font-mono text-[11px] shrink-0">
                       .{rootDomain}
@@ -527,44 +533,16 @@ export default function StoreSetupPage() {
                   <label className="font-bold uppercase tracking-wider text-[#76726E]">
                     Store Logo
                   </label>
-                  <div className="flex items-center gap-4">
-                    {logoPreviewUrl ? (
-                      <div className="relative w-20 h-20 rounded-md border border-[#EAE8E4] bg-[#FAF9F6] p-2 flex items-center justify-center">
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
-                          src={logoPreviewUrl}
-                          alt="Selected Logo"
-                          className="w-full h-full object-contain"
-                        />
-                        <button
-                          type="button"
-                          onClick={handleRemoveLogo}
-                          title="Remove Logo"
-                          aria-label="Remove Logo"
-                          className="absolute -top-2 -right-2 p-1 bg-rose-600 text-white rounded-full cursor-pointer"
-                        >
-                          <LuTrash2 className="w-3 h-3" />
-                        </button>
-                      </div>
-                    ) : (
-                      <label className="flex flex-col items-center justify-center w-28 h-20 border-2 border-dashed border-[#EAE8E4] rounded-md cursor-pointer bg-[#FAF9F6] hover:bg-[#FAF5EF] transition-colors">
-                        <LuUpload className="w-4 h-4 text-[#C4956A] mb-1" />
-                        <span className="text-[10px] font-bold">
-                          Select Logo
-                        </span>
-                        <input
-                          type="file"
-                          accept="image/*"
-                          onChange={handleLogoSelect}
-                          className="hidden"
-                        />
-                      </label>
-                    )}
-                    <p className="text-[10px] text-[#76726E] leading-relaxed">
-                      Transparent PNG recommended. Uploaded automatically once
-                      setup payment succeeds.
-                    </p>
-                  </div>
+                  <ImageDropzoneUploader
+                    images={logoPreviewUrl ? [logoPreviewUrl] : []}
+                    maxFiles={1}
+                    uploadLabel="Select Logo"
+                    helperText="Transparent PNG recommended. Uploaded automatically once setup payment succeeds."
+                    layout="single"
+                    objectFit="contain"
+                    onUpload={handleLogoUpload}
+                    onRemove={handleRemoveLogo}
+                  />
                 </div>
               </div>
 
@@ -674,111 +652,24 @@ export default function StoreSetupPage() {
                 </div>
               </div>
 
-              {/* 3. Hero Banner Customization */}
-              <div className="flex flex-col gap-4 pb-5 border-b border-[#EAE8E4]">
-                <h2 className="font-heading text-sm font-bold uppercase tracking-wider text-[#151413]">
-                  3. Hero Showcase
-                </h2>
-
-                <div className="flex gap-3">
-                  <label className="flex items-center gap-2 cursor-pointer p-2.5 bg-[#FAF9F6] border border-[#EAE8E4] rounded-md flex-1">
-                    <input
-                      type="radio"
-                      checked={formData.heroType === HeroType.IMAGE}
-                      onChange={() =>
-                        setFormData((prev) => ({
-                          ...prev,
-                          heroType: HeroType.IMAGE,
-                        }))
-                      }
-                      className="accent-[#C4956A]"
-                    />
-                    <LuImage className="w-4 h-4 text-[#C4956A]" />
-                    <span className="font-bold">Image Grid</span>
-                  </label>
-
-                  <label className="flex items-center gap-2 cursor-pointer p-2.5 bg-[#FAF9F6] border border-[#EAE8E4] rounded-md flex-1">
-                    <input
-                      type="radio"
-                      checked={formData.heroType === HeroType.VIDEO}
-                      onChange={() =>
-                        setFormData((prev) => ({
-                          ...prev,
-                          heroType: HeroType.VIDEO,
-                        }))
-                      }
-                      className="accent-[#C4956A]"
-                    />
-                    <LuVideo className="w-4 h-4 text-[#C4956A]" />
-                    <span className="font-bold">YouTube Video</span>
-                  </label>
-                </div>
-
-                {formData.heroType === HeroType.IMAGE ? (
-                  <div className="flex flex-col gap-2">
-                    <span className="text-[11px] font-bold text-[#76726E]">
-                      Banner Images ({imageCount} / 4)
-                    </span>
-                    <div className="grid grid-cols-4 gap-2">
-                      {heroItems.map((item, i) => (
-                        <div
-                          key={item.previewUrl}
-                          className="relative aspect-square rounded-md overflow-hidden border border-[#EAE8E4]"
-                        >
-                          {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img
-                            src={item.previewUrl}
-                            alt={`Slide ${i + 1}`}
-                            className="w-full h-full object-cover"
-                          />
-                          <button
-                            type="button"
-                            onClick={() =>
-                              handleRemoveHeroImage(item.previewUrl)
-                            }
-                            title="Remove Image"
-                            aria-label="Remove Image"
-                            className="absolute top-1 right-1 p-1 bg-rose-600 text-white rounded-xs cursor-pointer"
-                          >
-                            <LuTrash2 className="w-3 h-3" />
-                          </button>
-                        </div>
-                      ))}
-                      {imageCount < 4 && (
-                        <label
-                          title="Add Hero Image"
-                          className="aspect-square border-2 border-dashed border-[#EAE8E4] rounded-md flex flex-col items-center justify-center cursor-pointer bg-[#FAF9F6] hover:bg-[#FAF5EF]"
-                        >
-                          <LuUpload className="w-4 h-4 text-[#C4956A]" />
-                          <input
-                            type="file"
-                            accept="image/*"
-                            onChange={handleHeroImageSelect}
-                            className="hidden"
-                          />
-                        </label>
-                      )}
-                    </div>
-                  </div>
-                ) : (
-                  <div className="flex flex-col gap-1.5">
-                    <label className="font-bold uppercase tracking-wider text-[#76726E]">
-                      YouTube Video ID
-                    </label>
-                    <input
-                      type="text"
-                      placeholder="t1Nbqpse8kc"
-                      value={formData.heroVideoId}
-                      onChange={(e) =>
-                        setFormData((prev) => ({
-                          ...prev,
-                          heroVideoId: e.target.value,
-                        }))
-                      }
-                      className="w-full px-3.5 py-2 bg-[#FAF9F6] border border-[#EAE8E4] rounded-md font-mono"
-                    />
-                  </div>
-                )}
+              {/* 3. Hero Banner Customization (Reusing HeroMediaConfigurator with Multi-Select) */}
+              <div className="pb-5 border-b border-[#EAE8E4]">
+                <HeroMediaConfigurator
+                  heroType={formData.heroType}
+                  heroImages={heroPreviewUrls}
+                  heroVideoId={formData.heroVideoId}
+                  uploading={false}
+                  maxImages={4}
+                  onHeroTypeChange={(type) =>
+                    setFormData((prev) => ({ ...prev, heroType: type }))
+                  }
+                  onUploadImage={handleUploadSingleHeroImage}
+                  onUploadMultipleImages={handleUploadMultipleHeroImages}
+                  onRemoveImage={handleRemoveHeroImage}
+                  onVideoIdChange={(videoId) =>
+                    setFormData((prev) => ({ ...prev, heroVideoId: videoId }))
+                  }
+                />
               </div>
 
               {/* 4. Contact & Logistics */}
@@ -795,6 +686,7 @@ export default function StoreSetupPage() {
                     </label>
                     <input
                       type="text"
+                      placeholder="+2348000000000"
                       value={formData.whatsappContact}
                       onChange={(e) =>
                         setFormData((prev) => ({
@@ -802,7 +694,7 @@ export default function StoreSetupPage() {
                           whatsappContact: e.target.value,
                         }))
                       }
-                      className="w-full px-3 py-2 bg-[#FAF9F6] border border-[#EAE8E4] rounded-md font-mono"
+                      className="w-full px-3 py-2 bg-[#FAF9F6] border border-[#EAE8E4] rounded-md font-mono placeholder:text-[#A39E98]"
                     />
                   </div>
 
@@ -813,6 +705,7 @@ export default function StoreSetupPage() {
                     </label>
                     <input
                       type="number"
+                      placeholder="150000"
                       value={formData.minFreeDeliveryFare}
                       onChange={(e) =>
                         setFormData((prev) => ({
@@ -831,6 +724,7 @@ export default function StoreSetupPage() {
                     </label>
                     <input
                       type="text"
+                      placeholder="Lagos, Nigeria"
                       value={formData.location}
                       onChange={(e) =>
                         setFormData((prev) => ({
@@ -838,7 +732,7 @@ export default function StoreSetupPage() {
                           location: e.target.value,
                         }))
                       }
-                      className="w-full px-3 py-2 bg-[#FAF9F6] border border-[#EAE8E4] rounded-md"
+                      className="w-full px-3 py-2 bg-[#FAF9F6] border border-[#EAE8E4] rounded-md placeholder:text-[#A39E98]"
                     />
                   </div>
 
@@ -867,6 +761,7 @@ export default function StoreSetupPage() {
                   </label>
                   <input
                     type="text"
+                    placeholder="14 Admiralty Way, Lekki Phase 1"
                     value={formData.contactAddress}
                     onChange={(e) =>
                       setFormData((prev) => ({
@@ -874,7 +769,7 @@ export default function StoreSetupPage() {
                         contactAddress: e.target.value,
                       }))
                     }
-                    className="w-full px-3 py-2 bg-[#FAF9F6] border border-[#EAE8E4] rounded-md"
+                    className="w-full px-3 py-2 bg-[#FAF9F6] border border-[#EAE8E4] rounded-md placeholder:text-[#A39E98]"
                   />
                 </div>
               </div>

@@ -1,6 +1,7 @@
 "use client";
 
 import { LuRefreshCw, LuTrash2, LuUpload } from "react-icons/lu";
+import { toast } from "sonner";
 
 interface ImageDropzoneUploaderProps {
   images: string[];
@@ -11,6 +12,7 @@ interface ImageDropzoneUploaderProps {
   layout?: "single" | "grid";
   objectFit?: "contain" | "cover";
   onUpload: (file: File) => Promise<void> | void;
+  onUploadMultiple?: (files: File[]) => Promise<void> | void;
   onRemove: (url: string) => Promise<void> | void;
 }
 
@@ -23,21 +25,48 @@ export default function ImageDropzoneUploader({
   layout = "grid",
   objectFit = "cover",
   onUpload,
+  onUploadMultiple,
   onRemove,
 }: ImageDropzoneUploaderProps) {
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    await onUpload(file);
+    const selectedFiles = Array.from(e.target.files || []);
     e.target.value = "";
+    if (selectedFiles.length === 0) return;
+
+    if (layout === "single") {
+      await onUpload(selectedFiles[0]);
+      return;
+    }
+
+    const remainingSlots = maxFiles - images.length;
+    if (remainingSlots <= 0) {
+      toast.error(`Maximum ${maxFiles} images allowed`);
+      return;
+    }
+
+    if (selectedFiles.length > remainingSlots) {
+      toast.info(
+        `Only ${remainingSlots} more image${remainingSlots === 1 ? "" : "s"} can be added (max ${maxFiles}).`,
+      );
+    }
+
+    const acceptedFiles = selectedFiles.slice(0, remainingSlots);
+
+    if (onUploadMultiple) {
+      await onUploadMultiple(acceptedFiles);
+    } else {
+      for (const file of acceptedFiles) {
+        await onUpload(file);
+      }
+    }
   };
 
   if (layout === "single") {
     const currentUrl = images[0];
     return (
-      <div className="flex items-center gap-4">
+      <div className="flex items-center gap-3.5 sm:gap-4">
         {currentUrl ? (
-          <div className="relative w-24 h-24 rounded-md border border-[#EAE8E4] p-2 bg-[#FAF9F6] overflow-hidden group flex items-center justify-center">
+          <div className="relative w-24 h-20 sm:w-24 sm:h-24 rounded-lg border border-[#EAE8E4] p-2 bg-[#FAF9F6] overflow-hidden group flex items-center justify-center shrink-0">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={currentUrl}
@@ -56,13 +85,15 @@ export default function ImageDropzoneUploader({
             </button>
           </div>
         ) : (
-          <label className="flex flex-col items-center justify-center w-36 h-24 border-2 border-dashed border-[#EAE8E4] rounded-md cursor-pointer bg-[#FAF9F6] hover:bg-[#FAF5EF] transition-colors">
+          <label className="flex flex-col items-center justify-center w-24 h-20 sm:w-36 sm:h-24 px-2 border-2 border-dashed border-[#EAE8E4] hover:border-[#C4956A] rounded-lg cursor-pointer bg-[#FAF9F6] hover:bg-[#FAF5EF] transition-colors shrink-0 text-center">
             {uploading ? (
               <LuRefreshCw className="w-5 h-5 animate-spin text-[#C4956A]" />
             ) : (
               <>
-                <LuUpload className="w-5 h-5 text-[#C4956A] mb-1" />
-                <span className="text-[10px] font-bold text-[#151413]">
+                <div className="w-7 h-7 rounded-full bg-white border border-[#EAE8E4] flex items-center justify-center mb-1">
+                  <LuUpload className="w-3.5 h-3.5 text-[#C4956A]" />
+                </div>
+                <span className="text-[10px] font-bold leading-tight text-[#151413]">
                   {uploadLabel}
                 </span>
               </>
@@ -77,7 +108,9 @@ export default function ImageDropzoneUploader({
           </label>
         )}
         {helperText && (
-          <p className="text-[10px] text-[#76726E] max-w-xs">{helperText}</p>
+          <p className="text-[11px] text-[#76726E] leading-relaxed max-w-xs">
+            {helperText}
+          </p>
         )}
       </div>
     );
@@ -85,7 +118,7 @@ export default function ImageDropzoneUploader({
 
   return (
     <div className="flex flex-col gap-2">
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
         {images.map((imgUrl, idx) => (
           <div
             key={`${imgUrl}-${idx}`}
@@ -111,13 +144,13 @@ export default function ImageDropzoneUploader({
         ))}
 
         {images.length < maxFiles && (
-          <label className="flex flex-col items-center justify-center aspect-video border-2 border-dashed border-[#EAE8E4] rounded-md cursor-pointer bg-[#FAF9F6] hover:bg-[#FAF5EF] transition-colors">
+          <label className="flex flex-col items-center justify-center aspect-video px-2 border-2 border-dashed border-[#EAE8E4] hover:border-[#C4956A] rounded-md cursor-pointer bg-[#FAF9F6] hover:bg-[#FAF5EF] transition-colors text-center">
             {uploading ? (
               <LuRefreshCw className="w-5 h-5 animate-spin text-[#C4956A]" />
             ) : (
               <>
-                <LuUpload className="w-5 h-5 text-[#C4956A] mb-1" />
-                <span className="text-[10px] font-bold text-[#151413]">
+                <LuUpload className="w-4 h-4 text-[#C4956A] mb-1" />
+                <span className="text-[10px] font-bold leading-tight text-[#151413]">
                   {uploadLabel}
                 </span>
               </>
@@ -125,6 +158,7 @@ export default function ImageDropzoneUploader({
             <input
               type="file"
               accept="image/*"
+              multiple
               disabled={uploading}
               onChange={handleFileChange}
               className="hidden"
