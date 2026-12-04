@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 import {
   LuX,
   LuCheckCheck,
@@ -9,6 +9,8 @@ import {
   LuShoppingBag,
   LuShieldAlert,
   LuTag,
+  LuChevronLeft,
+  LuChevronRight,
 } from "react-icons/lu";
 import {
   notificationsApi,
@@ -21,6 +23,8 @@ interface NotificationsDrawerProps {
   onNotificationChange?: () => void;
 }
 
+const PAGE_LIMIT = 10;
+
 export function NotificationsDrawer({
   isOpen,
   onClose,
@@ -28,22 +32,46 @@ export function NotificationsDrawer({
 }: NotificationsDrawerProps) {
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
+  const [page, setPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [totalItems, setTotalItems] = useState(0);
   const [loading, setLoading] = useState(false);
   const [actionLoading, setActionLoading] = useState(false);
+
+  const loadNotifications = useCallback(async (targetPage: number) => {
+    try {
+      setLoading(true);
+      const res = await notificationsApi.getMyNotifications(
+        targetPage,
+        PAGE_LIMIT,
+      );
+      setNotifications(res.items || []);
+      setUnreadCount(res.unreadCount || 0);
+      setPage(res.meta?.currentPage || targetPage);
+      setTotalPages(Math.max(1, res.meta?.totalPages || 1));
+      setTotalItems(res.meta?.totalItems || 0);
+    } catch (err) {
+      console.error("Failed to load notifications:", err);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
     if (!isOpen) return;
 
     let isMounted = true;
 
-    const loadNotifications = async () => {
+    const fetchInitialPage = async () => {
       try {
         setLoading(true);
-        const res = await notificationsApi.getMyNotifications(1, 20);
-        if (isMounted) {
-          setNotifications(res.items || []);
-          setUnreadCount(res.unreadCount || 0);
-        }
+        const res = await notificationsApi.getMyNotifications(1, PAGE_LIMIT);
+        if (!isMounted) return;
+        setNotifications(res.items || []);
+        setUnreadCount(res.unreadCount || 0);
+        setPage(res.meta?.currentPage || 1);
+        setTotalPages(Math.max(1, res.meta?.totalPages || 1));
+        setTotalItems(res.meta?.totalItems || 0);
       } catch (err) {
         console.error("Failed to load notifications:", err);
       } finally {
@@ -51,12 +79,17 @@ export function NotificationsDrawer({
       }
     };
 
-    loadNotifications();
+    fetchInitialPage();
 
     return () => {
       isMounted = false;
     };
   }, [isOpen]);
+
+  const handlePageChange = (nextPage: number) => {
+    if (nextPage < 1 || nextPage > totalPages || loading) return;
+    loadNotifications(nextPage);
+  };
 
   const handleMarkAsRead = async (id: string, isRead: boolean) => {
     if (isRead) return;
@@ -116,7 +149,7 @@ export function NotificationsDrawer({
       <div className="fixed inset-y-0 right-0 max-w-full flex pl-10">
         <div className="w-screen max-w-md bg-white border-l border-[#EAE8E4] shadow-2xl flex flex-col">
           {/* Header */}
-          <div className="px-6 py-4 border-b border-[#EAE8E4] flex items-center justify-between bg-[#FAF9F6]">
+          <div className="px-6 py-4 border-b border-[#EAE8E4] flex items-center justify-between bg-[#FAF9F6] shrink-0">
             <div className="flex items-center gap-2">
               <LuBell className="w-5 h-5 text-[#1A1A1A]" />
               <h2 className="font-heading text-sm font-bold uppercase tracking-wider text-[#1A1A1A]">
@@ -140,7 +173,7 @@ export function NotificationsDrawer({
 
           {/* Action Bar */}
           {unreadCount > 0 && (
-            <div className="px-6 py-2.5 bg-[#FAF9F6] border-b border-[#EAE8E4] flex justify-end">
+            <div className="px-6 py-2.5 bg-[#FAF9F6] border-b border-[#EAE8E4] flex justify-end shrink-0">
               <button
                 onClick={handleMarkAllAsRead}
                 disabled={actionLoading}
@@ -205,7 +238,7 @@ export function NotificationsDrawer({
                       </span>
                     </div>
 
-                    <p className="text-xs text-[#76726E] leading-relaxed line-clamp-2">
+                    <p className="text-xs text-[#76726E] leading-relaxed">
                       {item.message}
                     </p>
                   </div>
@@ -222,6 +255,38 @@ export function NotificationsDrawer({
               ))
             )}
           </div>
+
+          {/* Pagination Footer */}
+          {totalItems > 0 && (
+            <div className="px-6 py-3 border-t border-[#EAE8E4] bg-[#FAF9F6] flex items-center justify-between text-xs shrink-0">
+              <span className="text-[11px] text-[#76726E]">
+                Page <strong className="text-[#1A1A1A]">{page}</strong> of{" "}
+                <strong className="text-[#1A1A1A]">{totalPages}</strong> (
+                {totalItems} total)
+              </span>
+
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => handlePageChange(page - 1)}
+                  disabled={page <= 1 || loading}
+                  className="px-2.5 py-1.5 rounded-md border border-[#EAE8E4] bg-white text-[#1A1A1A] hover:border-[#C4956A] disabled:opacity-40 disabled:pointer-events-none flex items-center gap-1 text-[11px] font-semibold cursor-pointer"
+                >
+                  <LuChevronLeft className="w-3.5 h-3.5" />
+                  Prev
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handlePageChange(page + 1)}
+                  disabled={page >= totalPages || loading}
+                  className="px-2.5 py-1.5 rounded-md border border-[#EAE8E4] bg-white text-[#1A1A1A] hover:border-[#C4956A] disabled:opacity-40 disabled:pointer-events-none flex items-center gap-1 text-[11px] font-semibold cursor-pointer"
+                >
+                  Next
+                  <LuChevronRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       </div>
     </div>

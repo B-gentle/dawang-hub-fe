@@ -36,7 +36,6 @@ export async function AdminAuthGate({
 
     user = (await meRes.json()) as UserProfile;
   } catch (err) {
-    // Re-throw Next.js redirect errors so navigation works
     if (
       err instanceof Error &&
       "digest" in err &&
@@ -54,7 +53,7 @@ export async function AdminAuthGate({
 
   try {
     const notifRes = await fetch(
-      `${API_BASE_URL}/notifications?page=1&limit=1`,
+      `${API_BASE_URL}/notifications/me?page=1&limit=1`,
       {
         headers: {
           Authorization: `Bearer ${token}`,
@@ -65,10 +64,10 @@ export async function AdminAuthGate({
 
     if (notifRes.ok) {
       const notifData = (await notifRes.json()) as { unreadCount?: number };
-      initialUnreadCount = notifData.unreadCount || 0;
+      initialUnreadCount = Number(notifData.unreadCount) || 0;
     }
   } catch {
-    // Non-blocking: default unread count to 0 if notifications endpoint fails
+    // Non-blocking fallback
   }
 
   return (
