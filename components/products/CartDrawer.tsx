@@ -96,14 +96,19 @@ export default function CartDrawer() {
                   {isMultiVendor && (
                     <div className="shrink-0 p-3 rounded-lg bg-[#FAF9F6] border border-[#EAE8E4] flex items-start gap-2.5 text-[11px] text-[#76726E] leading-relaxed">
                       <FiTruck className="w-4 h-4 text-[#C4956A] shrink-0 mt-0.5" />
-                      <span>
-                        Ordering from{" "}
-                        <strong className="text-[#151413]">
-                          {vendorGroups.length} stores
-                        </strong>
-                        . Each store charges an independent shipping fee and
-                        delivery windows vary by vendor.
-                      </span>
+                      <div className="space-y-0.5">
+                        <p className="font-bold text-[#151413]">
+                          Save on shipping by ordering from one store
+                        </p>
+                        <p>
+                          You&apos;re ordering from{" "}
+                          <strong className="text-[#151413]">
+                            {vendorGroups.length} stores
+                          </strong>
+                          . Each store charges its own shipping fee and ships on
+                          its own schedule.
+                        </p>
+                      </div>
                     </div>
                   )}
 
