@@ -36,6 +36,9 @@ import ConfirmDeleteModal from "@/components/ui/ConfirmDeleteModal";
 import ImageDropzoneUploader from "@/components/ui/ImageDropzoneUploader";
 import HeroMediaConfigurator from "@/components/vendor/HeroMediaConfigurator";
 import ShippingRatesConfigurator from "@/components/vendor/ShippingRatesConfigurator";
+import ShippingPolicyEditorCard, {
+  hasVisibleRichText,
+} from "@/components/common/ShippingPolicyEditorCard";
 
 const NIGERIAN_STATES = [
   "Abia",
@@ -123,6 +126,7 @@ export default function VendorStorefrontSettingsPage() {
   const [tagline, setTagline] = useState("");
   const [subtitle, setSubtitle] = useState("");
   const [selectedNavCatIds, setSelectedNavCatIds] = useState<string[]>([]);
+  const [platformShippingFallback, setPlatformShippingFallback] = useState("");
 
   const [shippingRates, setShippingRates] = useState<StateShippingRate[]>(
     NIGERIAN_STATES.map((state) => ({ state, enabled: false, fee: 0 })),
@@ -143,6 +147,7 @@ export default function VendorStorefrontSettingsPage() {
     heroImages: [],
     heroVideoId: "",
     minFreeDeliveryFare: 0,
+    shippingAndReturnPolicy: "",
   });
 
   const loadSettings = async () => {
@@ -151,12 +156,15 @@ export default function VendorStorefrontSettingsPage() {
       const myVendor = await vendorApi.getMyStore();
       setVendor(myVendor);
 
-      const [allCats, data] = await Promise.all([
+      const [allCats, data, globalData] = await Promise.all([
         categoryApi
           .getCategories(`vendorId=${encodeURIComponent(myVendor.id)}`)
           .catch(() => [] as Category[]),
         systemConfigApi
           .getPublicConfig(myVendor.id)
+          .catch(() => ({}) as Partial<SystemConfig>),
+        systemConfigApi
+          .getPublicConfig()
           .catch(() => ({}) as Partial<SystemConfig>),
       ]);
 
@@ -189,6 +197,7 @@ export default function VendorStorefrontSettingsPage() {
       setBackgroundColor(theme.backgroundColor || "#FAF9F6");
       setTagline(theme.tagline || data.tagline || "");
       setSubtitle(theme.subtitle || data.subtitle || "");
+      setPlatformShippingFallback(globalData.shippingAndReturnPolicy || "");
 
       const savedNavCats =
         (
@@ -219,6 +228,7 @@ export default function VendorStorefrontSettingsPage() {
         heroImages: Array.isArray(data.heroImages) ? data.heroImages : [],
         heroVideoId: data.heroVideoId || "",
         minFreeDeliveryFare: Number(data.minFreeDeliveryFare) || 0,
+        shippingAndReturnPolicy: data.ownShippingAndReturnPolicy || "",
       });
     } catch (err) {
       console.error("Failed to fetch vendor storefront config:", err);
@@ -294,6 +304,12 @@ export default function VendorStorefrontSettingsPage() {
         "TikTok",
       );
 
+      const normalizedShippingPolicy = hasVisibleRichText(
+        sysConfig.shippingAndReturnPolicy,
+      )
+        ? sysConfig.shippingAndReturnPolicy!
+        : "";
+
       await Promise.all([
         systemConfigApi.updateMyVendorConfig({
           siteName: sysConfig.siteName,
@@ -310,6 +326,7 @@ export default function VendorStorefrontSettingsPage() {
           heroImages: cleanedHeroImages,
           heroVideoId: sysConfig.heroVideoId || "",
           minFreeDeliveryFare: Number(sysConfig.minFreeDeliveryFare) || 0,
+          shippingAndReturnPolicy: normalizedShippingPolicy,
           themeConfig: {
             primaryColor,
             accentColor,
@@ -973,19 +990,33 @@ export default function VendorStorefrontSettingsPage() {
                   />
                 )}
 
-                {/* TAB 4: 36-STATE SHIPPING & DELIVERY OPTIONS */}
+                {/* TAB 4: 36-STATE SHIPPING, DELIVERY & RETURNS POLICY */}
                 {activeTab === "shipping" && (
-                  <ShippingRatesConfigurator
-                    rates={shippingRates}
-                    minFreeDeliveryFare={sysConfig.minFreeDeliveryFare}
-                    onRatesChange={setShippingRates}
-                    onMinFreeDeliveryFareChange={(amount) =>
-                      setSysConfig((prev) => ({
-                        ...prev,
-                        minFreeDeliveryFare: amount,
-                      }))
-                    }
-                  />
+                  <div className="flex flex-col gap-6">
+                    <ShippingRatesConfigurator
+                      rates={shippingRates}
+                      minFreeDeliveryFare={sysConfig.minFreeDeliveryFare}
+                      onRatesChange={setShippingRates}
+                      onMinFreeDeliveryFareChange={(amount) =>
+                        setSysConfig((prev) => ({
+                          ...prev,
+                          minFreeDeliveryFare: amount,
+                        }))
+                      }
+                    />
+
+                    <ShippingPolicyEditorCard
+                      mode="vendor"
+                      value={sysConfig.shippingAndReturnPolicy || ""}
+                      platformFallbackHtml={platformShippingFallback}
+                      onChange={(html) =>
+                        setSysConfig((prev) => ({
+                          ...prev,
+                          shippingAndReturnPolicy: html,
+                        }))
+                      }
+                    />
+                  </div>
                 )}
 
                 {/* Action Bar */}

@@ -49,6 +49,8 @@ export interface SystemConfig {
   vendorPlans?: VendorPlanConfig[];
   termsAndConditions?: string;
   privacyPolicy?: string;
+  shippingAndReturnPolicy?: string;
+  ownShippingAndReturnPolicy?: string;
   themeConfig?: StoreThemeConfig;
   updatedAt?: string;
 }

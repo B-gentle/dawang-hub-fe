@@ -16,6 +16,8 @@ import {
 } from "react-icons/fi";
 import { FaHeart } from "react-icons/fa";
 import { apiClient } from "@/lib/api-client";
+import { systemConfigApi } from "@/lib/api/system-config-api";
+import { hasVisibleRichText } from "@/components/common/ShippingPolicyEditorCard";
 import { Product } from "@/types/product";
 import { Review } from "@/lib/api/product-api";
 import ProductGrid from "@/components/products/ProductGrid";
@@ -31,6 +33,7 @@ export default function ProductDetailPage({ params }: PageProps) {
   const { id } = use(params);
 
   const [product, setProduct] = useState<Product | null>(null);
+  const [shippingPolicyHtml, setShippingPolicyHtml] = useState<string>("");
   const [reviews, setReviews] = useState<Review[]>([]);
   const [relatedProducts, setRelatedProducts] = useState<Product[]>([]);
   const [selectedImage, setSelectedImage] = useState<string>("");
@@ -82,11 +85,27 @@ export default function ProductDetailPage({ params }: PageProps) {
             setSelectedColor(data.colors[0]);
           }
 
-          if (data.categoryId) {
-            const allRes = await apiClient.getProducts();
-            const catalog: Product[] = Array.isArray(allRes)
-              ? allRes
-              : (allRes as { items?: Product[] })?.items || [];
+          const resolvedVendorId =
+            data.vendorId ||
+            (typeof data.vendor === "object" ? data.vendor?.id : undefined);
+
+          const [configRes, allRes] = await Promise.allSettled([
+            systemConfigApi.getPublicConfig(resolvedVendorId),
+            data.categoryId ? apiClient.getProducts() : Promise.resolve(null),
+          ]);
+
+          if (!isMounted) return;
+
+          if (configRes.status === "fulfilled" && configRes.value) {
+            setShippingPolicyHtml(
+              configRes.value.shippingAndReturnPolicy || "",
+            );
+          }
+
+          if (allRes.status === "fulfilled" && allRes.value) {
+            const catalog: Product[] = Array.isArray(allRes.value)
+              ? allRes.value
+              : (allRes.value as { items?: Product[] })?.items || [];
 
             const related = catalog.filter(
               (item) =>
@@ -146,6 +165,7 @@ export default function ProductDetailPage({ params }: PageProps) {
   );
   const displayPrice = hasDiscount ? product.discountPrice! : product.price;
   const isSaved = isInWishlist(product.id);
+  const hasShippingPolicy = hasVisibleRichText(shippingPolicyHtml);
 
   const handleAddToCart = () => {
     if (product) {
@@ -423,33 +443,27 @@ export default function ProductDetailPage({ params }: PageProps) {
                 )}
               </div>
 
-              <div className="py-3">
-                <button
-                  onClick={() => toggleTab("shipping")}
-                  className="w-full flex justify-between items-center text-xs font-bold uppercase tracking-wider text-[#151413] text-left cursor-pointer"
-                >
-                  <span>Shipping & Returns</span>
-                  <FiChevronDown
-                    className={`w-4 h-4 transition-transform duration-200 ${
-                      activeTab === "shipping" ? "rotate-180" : ""
-                    }`}
-                  />
-                </button>
-                {activeTab === "shipping" && (
-                  <div className="text-xs text-[#76726E] mt-3 leading-relaxed flex flex-col gap-2">
-                    <p>
-                      Orders in Port Harcourt are processed and delivered within
-                      24-48 hours. <br />
-                      Orders in Port Harcourt are door step deliveries while
-                      orders outside Port Harcourt are processed via waybill.
-                    </p>
-                    <p>
-                      Interstate shipments typically arrive within 2-4 business
-                      days.
-                    </p>
-                  </div>
-                )}
-              </div>
+              {hasShippingPolicy && (
+                <div className="py-3">
+                  <button
+                    onClick={() => toggleTab("shipping")}
+                    className="w-full flex justify-between items-center text-xs font-bold uppercase tracking-wider text-[#151413] text-left cursor-pointer"
+                  >
+                    <span>Shipping &amp; Returns</span>
+                    <FiChevronDown
+                      className={`w-4 h-4 transition-transform duration-200 ${
+                        activeTab === "shipping" ? "rotate-180" : ""
+                      }`}
+                    />
+                  </button>
+                  {activeTab === "shipping" && (
+                    <div
+                      className="text-xs text-[#76726E] mt-3 leading-relaxed [&_h2]:font-heading [&_h2]:text-sm [&_h2]:font-bold [&_h2]:text-[#151413] [&_h2]:mt-2 [&_h2]:mb-1 [&_h3]:font-heading [&_h3]:text-xs [&_h3]:font-bold [&_h3]:text-[#151413] [&_h3]:mt-2 [&_h3]:mb-1 [&_p]:mb-2 [&_ol]:list-decimal [&_ol]:pl-5 [&_ol]:mb-2 [&_ol]:space-y-1 [&_ul]:list-disc [&_ul]:pl-5 [&_ul]:mb-2 [&_ul]:space-y-1 [&_a]:text-[#C4956A] [&_a]:underline"
+                      dangerouslySetInnerHTML={{ __html: shippingPolicyHtml }}
+                    />
+                  )}
+                </div>
+              )}
             </div>
           </div>
         </div>

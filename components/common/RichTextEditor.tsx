@@ -19,12 +19,14 @@ interface RichTextEditorProps {
   value: string;
   onChange: (html: string) => void;
   placeholder?: string;
+  minHeightClass?: string;
 }
 
 export default function RichTextEditor({
   value,
   onChange,
   placeholder = "Start typing...",
+  minHeightClass = "min-h-65",
 }: RichTextEditorProps) {
   const editorRef = useRef<HTMLDivElement>(null);
 
@@ -206,7 +208,7 @@ export default function RichTextEditor({
             onChange(editorRef.current.innerHTML);
           }
         }}
-        className="min-h-65 max-h-125 overflow-y-auto p-4 text-xs leading-relaxed text-[#151413] focus:outline-hidden [&_h2]:font-heading [&_h2]:text-base [&_h2]:font-bold [&_h2]:mt-4 [&_h2]:mb-2 [&_h3]:font-heading [&_h3]:text-sm [&_h3]:font-bold [&_h3]:mt-3 [&_h3]:mb-1.5 [&_p]:mb-2.5 [&_ol]:list-decimal [&_ol]:pl-6 [&_ol]:mb-3 [&_ol]:space-y-1 [&_ul]:list-disc [&_ul]:pl-6 [&_ul]:mb-3 [&_ul]:space-y-1 [&_a]:text-[#C4956A] [&_a]:underline"
+        className={`${minHeightClass} max-h-125 overflow-y-auto p-4 text-xs leading-relaxed text-[#151413] focus:outline-hidden [&_h2]:font-heading [&_h2]:text-base [&_h2]:font-bold [&_h2]:mt-4 [&_h2]:mb-2 [&_h3]:font-heading [&_h3]:text-sm [&_h3]:font-bold [&_h3]:mt-3 [&_h3]:mb-1.5 [&_p]:mb-2.5 [&_ol]:list-decimal [&_ol]:pl-6 [&_ol]:mb-3 [&_ol]:space-y-1 [&_ul]:list-disc [&_ul]:pl-6 [&_ul]:mb-3 [&_ul]:space-y-1 [&_a]:text-[#C4956A] [&_a]:underline`}
       />
     </div>
   );

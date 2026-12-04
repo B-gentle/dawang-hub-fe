@@ -8,9 +8,6 @@ import {
   LuRefreshCw,
   LuCheck,
   LuImage,
-  LuUpload,
-  LuTrash2,
-  LuVideo,
   LuCreditCard,
   LuMapPin,
   LuClock,
@@ -27,6 +24,9 @@ import {
   VendorPlanConfig,
 } from "@/lib/api/system-config-api";
 import RichTextEditor from "@/components/common/RichTextEditor";
+import ImageDropzoneUploader from "@/components/ui/ImageDropzoneUploader";
+import HeroMediaConfigurator from "@/components/vendor/HeroMediaConfigurator";
+import ShippingPolicyEditorCard from "@/components/common/ShippingPolicyEditorCard";
 import { DEFAULT_TERMS_HTML, DEFAULT_PRIVACY_HTML } from "@/lib/legal-defaults";
 
 export default function AdminSettingsPage() {
@@ -52,6 +52,7 @@ export default function AdminSettingsPage() {
     defaultFlatShippingFee: 5000,
     paymentEnv: "test",
     vendorPlans: [],
+    shippingAndReturnPolicy: "",
   });
 
   const loadSettings = async () => {
@@ -75,6 +76,7 @@ export default function AdminSettingsPage() {
           vendorPlans: data.vendorPlans || [],
           termsAndConditions: data.termsAndConditions || DEFAULT_TERMS_HTML,
           privacyPolicy: data.privacyPolicy || DEFAULT_PRIVACY_HTML,
+          shippingAndReturnPolicy: data.shippingAndReturnPolicy || "",
         });
       }
     } catch (err) {
@@ -139,10 +141,12 @@ export default function AdminSettingsPage() {
         vendorPlans: sysConfig.vendorPlans,
         termsAndConditions: sysConfig.termsAndConditions,
         privacyPolicy: sysConfig.privacyPolicy,
+        shippingAndReturnPolicy: sysConfig.shippingAndReturnPolicy || "",
       });
 
-      setSysConfig({
-        siteName: updated.siteName || "Dawang Stores",
+      setSysConfig((prev) => ({
+        ...prev,
+        siteName: updated.siteName || "Globexmall",
         logoUrl: updated.logoUrl || "",
         contactAddress: updated.contactAddress || "",
         location: updated.location || "",
@@ -155,7 +159,9 @@ export default function AdminSettingsPage() {
         defaultFlatShippingFee: Number(updated.defaultFlatShippingFee) || 5000,
         paymentEnv: updated.paymentEnv || "test",
         vendorPlans: updated.vendorPlans || [],
-      });
+        shippingAndReturnPolicy:
+          updated.shippingAndReturnPolicy ?? prev.shippingAndReturnPolicy ?? "",
+      }));
 
       toast.success("System configuration updated successfully");
     } catch (err) {
@@ -167,10 +173,7 @@ export default function AdminSettingsPage() {
     }
   };
 
-  const handleLogoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
+  const handleLogoUpload = async (file: File) => {
     try {
       setUploadingLogo(true);
       toast.info("Uploading logo to Cloudinary...");
@@ -180,41 +183,26 @@ export default function AdminSettingsPage() {
         throw new Error("Invalid image URL returned from server");
       }
 
-      setSysConfig((prev) => ({
-        ...prev,
-        logoUrl: res.url,
-      }));
+      setSysConfig((prev) => ({ ...prev, logoUrl: res.url }));
       toast.success("Logo uploaded successfully");
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "Upload failed";
-      toast.error(msg);
+      toast.error(err instanceof Error ? err.message : "Upload failed");
     } finally {
       setUploadingLogo(false);
-      e.target.value = "";
     }
   };
 
-  const handleRemoveLogo = async () => {
-    if (!sysConfig.logoUrl) return;
+  const handleRemoveLogo = async (url: string) => {
     try {
-      await systemConfigApi.deleteSystemImage(sysConfig.logoUrl);
-      setSysConfig((prev) => ({
-        ...prev,
-        logoUrl: "",
-      }));
+      await systemConfigApi.deleteSystemImage(url);
+      setSysConfig((prev) => ({ ...prev, logoUrl: "" }));
       toast.success("Logo removed");
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "Failed to delete logo";
-      toast.error(msg);
+      toast.error(err instanceof Error ? err.message : "Failed to delete logo");
     }
   };
 
-  const handleHeroFileUpload = async (
-    e: React.ChangeEvent<HTMLInputElement>,
-  ) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
+  const handleHeroFileUpload = async (file: File) => {
     if (sysConfig.heroImages.length >= 4) {
       toast.error("Maximum 4 hero images allowed");
       return;
@@ -235,11 +223,9 @@ export default function AdminSettingsPage() {
       }));
       toast.success("Hero image uploaded successfully");
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "Upload failed";
-      toast.error(msg);
+      toast.error(err instanceof Error ? err.message : "Upload failed");
     } finally {
       setUploadingHeroImage(false);
-      e.target.value = "";
     }
   };
 
@@ -252,8 +238,9 @@ export default function AdminSettingsPage() {
       }));
       toast.success("Image removed from Cloudinary");
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "Failed to delete image";
-      toast.error(msg);
+      toast.error(
+        err instanceof Error ? err.message : "Failed to delete image",
+      );
     }
   };
 
@@ -270,7 +257,7 @@ export default function AdminSettingsPage() {
           </h1>
           <p className="text-sm text-[#76726E] mt-1">
             Manage site branding, vendor subscription plans, hero banner media,
-            and payment options.
+            delivery policies, and payment options.
           </p>
         </div>
 
@@ -378,55 +365,22 @@ export default function AdminSettingsPage() {
                     </p>
                   </div>
 
-                  {/* Logo Upload Section */}
+                  {/* Shared Logo Uploader */}
                   <div className="flex flex-col gap-2">
                     <label className="font-bold uppercase tracking-wider text-[#76726E]">
                       Store Logo
                     </label>
-                    <div className="flex items-center gap-4">
-                      {sysConfig.logoUrl ? (
-                        <div className="relative w-24 h-24 rounded-md border border-[#EAE8E4] p-2 bg-[#FAF9F6] overflow-hidden group flex items-center justify-center">
-                          {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img
-                            src={sysConfig.logoUrl}
-                            alt="Store Logo"
-                            className="w-full h-full object-contain"
-                          />
-                          <button
-                            type="button"
-                            onClick={handleRemoveLogo}
-                            className="absolute top-1 right-1 p-1 bg-rose-600 text-white rounded-md cursor-pointer opacity-90 hover:opacity-100 transition-opacity"
-                            title="Remove logo"
-                          >
-                            <LuTrash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      ) : (
-                        <label className="flex flex-col items-center justify-center w-36 h-24 border-2 border-dashed border-[#EAE8E4] rounded-md cursor-pointer bg-[#FAF9F6] hover:bg-[#FAF5EF] transition-colors">
-                          {uploadingLogo ? (
-                            <LuRefreshCw className="w-5 h-5 animate-spin text-[#C4956A]" />
-                          ) : (
-                            <>
-                              <LuUpload className="w-5 h-5 text-[#C4956A] mb-1" />
-                              <span className="text-[10px] font-bold text-[#151413]">
-                                Upload Logo
-                              </span>
-                            </>
-                          )}
-                          <input
-                            type="file"
-                            accept="image/*"
-                            disabled={uploadingLogo}
-                            onChange={handleLogoUpload}
-                            className="hidden"
-                          />
-                        </label>
-                      )}
-                      <p className="text-[10px] text-[#76726E] max-w-xs">
-                        Recommended PNG or SVG format with transparent
-                        background (Max 2MB).
-                      </p>
-                    </div>
+                    <ImageDropzoneUploader
+                      images={sysConfig.logoUrl ? [sysConfig.logoUrl] : []}
+                      maxFiles={1}
+                      layout="single"
+                      objectFit="contain"
+                      uploadLabel="Upload Logo"
+                      helperText="Recommended PNG or SVG format with transparent background (Max 2MB)."
+                      uploading={uploadingLogo}
+                      onUpload={handleLogoUpload}
+                      onRemove={handleRemoveLogo}
+                    />
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -527,138 +481,25 @@ export default function AdminSettingsPage() {
                 </div>
               )}
 
-              {/* TAB 2: HERO BANNER MEDIA */}
+              {/* TAB 2: HERO BANNER MEDIA (Shared Component) */}
               {activeTab === "hero" && (
-                <div className="flex flex-col gap-5">
-                  <div className="pb-3 border-b border-[#EAE8E4]">
-                    <h2 className="font-heading text-base font-bold uppercase tracking-wider text-[#151413]">
-                      Hero Section Media
-                    </h2>
-                    <p className="text-[#76726E] text-xs mt-0.5">
-                      Configure image carousels or video embeds for the homepage
-                      hero banner.
-                    </p>
-                  </div>
-
-                  <div className="flex flex-col gap-2">
-                    <label className="font-bold uppercase tracking-wider text-[#76726E]">
-                      Hero Display Type
-                    </label>
-                    <div className="flex gap-4">
-                      <label className="flex items-center gap-2 cursor-pointer p-3 bg-[#FAF9F6] border border-[#EAE8E4] rounded-md flex-1">
-                        <input
-                          type="radio"
-                          name="heroType"
-                          value={HeroType.IMAGE}
-                          checked={sysConfig.heroType === HeroType.IMAGE}
-                          onChange={() =>
-                            setSysConfig((prev) => ({
-                              ...prev,
-                              heroType: HeroType.IMAGE,
-                            }))
-                          }
-                          className="accent-[#C4956A]"
-                        />
-                        <LuImage className="w-4 h-4 text-[#C4956A]" />
-                        <span className="font-bold">
-                          Image Carousel (Max 4)
-                        </span>
-                      </label>
-
-                      <label className="flex items-center gap-2 cursor-pointer p-3 bg-[#FAF9F6] border border-[#EAE8E4] rounded-md flex-1">
-                        <input
-                          type="radio"
-                          name="heroType"
-                          value={HeroType.VIDEO}
-                          checked={sysConfig.heroType === HeroType.VIDEO}
-                          onChange={() =>
-                            setSysConfig((prev) => ({
-                              ...prev,
-                              heroType: HeroType.VIDEO,
-                            }))
-                          }
-                          className="accent-[#C4956A]"
-                        />
-                        <LuVideo className="w-4 h-4 text-[#C4956A]" />
-                        <span className="font-bold">Video Embed</span>
-                      </label>
-                    </div>
-                  </div>
-
-                  {sysConfig.heroType === HeroType.IMAGE && (
-                    <div className="flex flex-col gap-3">
-                      <label className="font-bold uppercase tracking-wider text-[#76726E]">
-                        Hero Images ({sysConfig.heroImages.length} / 4)
-                      </label>
-
-                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-                        {sysConfig.heroImages.map((imgUrl, idx) => (
-                          <div
-                            key={idx}
-                            className="relative aspect-video rounded-md border border-[#EAE8E4] overflow-hidden group bg-[#FAF9F6]"
-                          >
-                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img
-                              src={imgUrl}
-                              alt={`Hero ${idx + 1}`}
-                              className="w-full h-full object-cover"
-                            />
-                            <button
-                              type="button"
-                              onClick={() => handleRemoveHeroImage(imgUrl)}
-                              className="absolute top-1 right-1 p-1 bg-rose-600 text-white rounded-md cursor-pointer opacity-90 hover:opacity-100 transition-opacity"
-                              title="Delete image from Cloudinary"
-                            >
-                              <LuTrash2 className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
-                        ))}
-
-                        {sysConfig.heroImages.length < 4 && (
-                          <label className="flex flex-col items-center justify-center aspect-video border-2 border-dashed border-[#EAE8E4] rounded-md cursor-pointer bg-[#FAF9F6] hover:bg-[#FAF5EF] transition-colors">
-                            {uploadingHeroImage ? (
-                              <LuRefreshCw className="w-5 h-5 animate-spin text-[#C4956A]" />
-                            ) : (
-                              <>
-                                <LuUpload className="w-5 h-5 text-[#C4956A] mb-1" />
-                                <span className="text-[10px] font-bold text-[#151413]">
-                                  Upload Image
-                                </span>
-                              </>
-                            )}
-                            <input
-                              type="file"
-                              accept="image/*"
-                              disabled={uploadingHeroImage}
-                              onChange={handleHeroFileUpload}
-                              className="hidden"
-                            />
-                          </label>
-                        )}
-                      </div>
-                    </div>
-                  )}
-
-                  {sysConfig.heroType === HeroType.VIDEO && (
-                    <div className="flex flex-col gap-1.5">
-                      <label className="font-bold uppercase tracking-wider text-[#76726E]">
-                        YouTube Video ID / URL
-                      </label>
-                      <input
-                        type="text"
-                        placeholder="e.g., dQw4w9WgXcQ"
-                        value={sysConfig.heroVideoId}
-                        onChange={(e) =>
-                          setSysConfig((prev) => ({
-                            ...prev,
-                            heroVideoId: e.target.value,
-                          }))
-                        }
-                        className="w-full px-3.5 py-2.5 bg-[#FAF9F6] border border-[#EAE8E4] rounded-md font-mono focus:outline-hidden focus:border-[#C4956A]"
-                      />
-                    </div>
-                  )}
-                </div>
+                <HeroMediaConfigurator
+                  heroType={sysConfig.heroType}
+                  heroImages={sysConfig.heroImages}
+                  heroVideoId={sysConfig.heroVideoId || ""}
+                  uploading={uploadingHeroImage}
+                  onHeroTypeChange={(type) =>
+                    setSysConfig((prev) => ({ ...prev, heroType: type }))
+                  }
+                  onUploadImage={handleHeroFileUpload}
+                  onRemoveImage={handleRemoveHeroImage}
+                  onVideoIdChange={(videoId) =>
+                    setSysConfig((prev) => ({
+                      ...prev,
+                      heroVideoId: videoId,
+                    }))
+                  }
+                />
               )}
 
               {/* TAB 3: SHIPPING & PAYMENT */}
@@ -669,7 +510,8 @@ export default function AdminSettingsPage() {
                       Delivery & Payment Environment
                     </h2>
                     <p className="text-[#76726E] text-xs mt-0.5">
-                      Set logistics parameters and active payment gateway mode.
+                      Set logistics parameters, default shipping &amp; return
+                      policy, and active payment gateway mode.
                     </p>
                   </div>
 
@@ -736,6 +578,18 @@ export default function AdminSettingsPage() {
                       configured custom state shipping rates.
                     </span>
                   </div>
+
+                  {/* Shared Rich-Text Shipping & Return Policy */}
+                  <ShippingPolicyEditorCard
+                    mode="admin"
+                    value={sysConfig.shippingAndReturnPolicy || ""}
+                    onChange={(html) =>
+                      setSysConfig((prev) => ({
+                        ...prev,
+                        shippingAndReturnPolicy: html,
+                      }))
+                    }
+                  />
                 </div>
               )}
 
