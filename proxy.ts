@@ -10,7 +10,6 @@ const RESERVED_SUBDOMAINS = new Set([
   "pms",
 ]);
 
-// Shared routes that live outside app/[slug] and should resolve directly
 const SHARED_STORE_PREFIXES = [
   "/shop",
   "/product",
@@ -26,8 +25,44 @@ const SHARED_STORE_PREFIXES = [
   "/reset-password",
 ];
 
+const TOKEN_COOKIE_NAME =
+  process.env.NEXT_PUBLIC_AUTH_TOKEN_COOKIE_NAME || "dawang_token";
+
+interface BackendJwtPayload {
+  sub?: string;
+  email?: string;
+  role?: "customer" | "vendor" | "admin";
+  exp?: number;
+}
+
+function decodeJwtPayload(token?: string): BackendJwtPayload | null {
+  if (!token) return null;
+  try {
+    const parts = token.split(".");
+    if (parts.length !== 3) return null;
+
+    const base64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
+    const padded = base64.padEnd(
+      base64.length + ((4 - (base64.length % 4)) % 4),
+      "=",
+    );
+    const payload = JSON.parse(atob(padded)) as BackendJwtPayload;
+
+    if (payload.exp && payload.exp * 1000 < Date.now()) {
+      return null;
+    }
+
+    return payload;
+  } catch {
+    return null;
+  }
+}
+
 export function proxy(request: NextRequest) {
-  const token = request.cookies.get("dawang_token")?.value;
+  const rawToken = request.cookies.get(TOKEN_COOKIE_NAME)?.value;
+  const payload = decodeJwtPayload(rawToken);
+  const role = payload?.role;
+
   const { pathname, search } = request.nextUrl;
   const hostname =
     request.headers.get("x-forwarded-host") ||
@@ -37,18 +72,40 @@ export function proxy(request: NextRequest) {
     process.env.NEXT_PUBLIC_ROOT_DOMAIN || "globexmall.com"
   ).toLowerCase();
 
-  // 1. Auth Protection for /admin and /vendor routes
-  if (!token) {
-    const isAdminRoute = pathname.startsWith("/admin");
-    const isVendorSetupRoute =
-      pathname === "/vendor/setup" || pathname.startsWith("/vendor/setup/");
-    const isVendorRoute = pathname.startsWith("/vendor");
+  const isAdminRoute = pathname.startsWith("/admin");
+  const isVendorSetupRoute =
+    pathname === "/vendor/setup" || pathname.startsWith("/vendor/setup/");
+  const isVendorRoute = pathname.startsWith("/vendor");
 
-    if (isAdminRoute || isVendorRoute) {
+  // 1. Auth & Role Protection for /admin and /vendor routes
+  if (isAdminRoute || isVendorRoute) {
+    if (!payload) {
       const url = request.nextUrl.clone();
       url.pathname = isVendorSetupRoute ? "/register" : "/login";
       url.search = "";
       url.searchParams.set("redirect", `${pathname}${search}`);
+
+      const response = NextResponse.redirect(url);
+      if (rawToken) {
+        response.cookies.delete(TOKEN_COOKIE_NAME);
+      }
+      return response;
+    }
+
+    // Only role === "admin" may access /admin/*
+    if (isAdminRoute && role !== "admin") {
+      const url = request.nextUrl.clone();
+      url.pathname = role === "vendor" ? "/vendor/dashboard" : "/";
+      url.search = "";
+      return NextResponse.redirect(url);
+    }
+
+    // Admins should not enter /vendor/*; customers may be newly upgraded vendors
+    // whose JWT has not refreshed yet (verified live via GET /auth/me in VendorDashboardLayout)
+    if (isVendorRoute && !isVendorSetupRoute && role === "admin") {
+      const url = request.nextUrl.clone();
+      url.pathname = "/admin";
+      url.search = "";
       return NextResponse.redirect(url);
     }
   }
@@ -80,7 +137,6 @@ export function proxy(request: NextRequest) {
     const requestHeaders = new Headers(request.headers);
     requestHeaders.set("x-vendor-slug", subdomain);
 
-    // Let shared routes (/shop, /product/[id], /cart, etc.) resolve to their existing pages
     const isSharedRoute = SHARED_STORE_PREFIXES.some(
       (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
     );
@@ -91,7 +147,6 @@ export function proxy(request: NextRequest) {
       });
     }
 
-    // Rewrite storefront root "/" to "/{subdomain}" (app/[slug]/page.tsx)
     if (pathname === "/") {
       const rewriteUrl = request.nextUrl.clone();
       rewriteUrl.pathname = `/${subdomain}`;

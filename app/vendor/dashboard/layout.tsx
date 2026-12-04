@@ -61,20 +61,34 @@ export default function VendorDashboardLayout({
   useEffect(() => {
     let active = true;
 
-    Promise.all([vendorApi.getMyStore(), authApi.getMe().catch(() => null)])
-      .then(([vendorData, userData]) => {
-        if (active) {
-          setVendor(vendorData);
-          setUser(userData);
-          if (vendorData?.storeName) cacheStoreName(vendorData.storeName);
+    const initVendorWorkspace = async () => {
+      try {
+        const userData = await authApi.getMe();
+        if (!active) return;
+
+        if (userData?.role !== "vendor") {
+          router.replace(
+            userData?.role === "admin" ? "/admin" : "/vendor/setup",
+          );
+          return;
         }
-      })
-      .catch(() => {
-        if (active) router.replace("/vendor/setup");
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
+
+        setUser(userData);
+
+        const vendorData = await vendorApi.getMyStore();
+        if (!active) return;
+
+        setVendor(vendorData);
+        if (vendorData?.storeName) cacheStoreName(vendorData.storeName);
+        setLoading(false);
+      } catch {
+        if (active) {
+          router.replace("/vendor/setup");
+        }
+      }
+    };
+
+    initVendorWorkspace();
 
     return () => {
       active = false;
@@ -89,7 +103,7 @@ export default function VendorDashboardLayout({
     router.refresh();
   };
 
-  if (loading) {
+  if (loading || !vendor) {
     return (
       <StoreLoader
         fullScreen
@@ -98,8 +112,6 @@ export default function VendorDashboardLayout({
       />
     );
   }
-
-  if (!vendor) return null;
 
   const rootDomain = process.env.NEXT_PUBLIC_ROOT_DOMAIN || "globexmall.com";
   const storeUrl =

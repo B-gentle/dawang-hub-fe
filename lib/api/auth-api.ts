@@ -1,12 +1,14 @@
 import Cookies from "js-cookie";
 import { fetcher, TOKEN_COOKIE_NAME } from "./fetcher";
 
+export type UserRole = "customer" | "vendor" | "admin";
+
 export interface UserProfile {
   id: string;
   email: string;
   firstName: string;
   lastName: string;
-  role?: string;
+  role?: UserRole;
   isActive?: boolean;
   phoneNumber?: string;
   streetAddress?: string;

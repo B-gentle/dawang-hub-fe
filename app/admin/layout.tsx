@@ -1,6 +1,8 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
+import { useRouter } from "next/navigation";
+import { LuRefreshCw } from "react-icons/lu";
 import { AdminSidebar } from "@/components/layouts/AdminSidebar";
 import { AdminHeader } from "@/components/layouts/AdminHeader";
 import { NotificationsDrawer } from "@/components/admin/NotificationsDrawer";
@@ -13,10 +15,12 @@ export default function AdminLayout({
 }: {
   children: React.ReactNode;
 }) {
+  const router = useRouter();
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
   const [adminUser, setAdminUser] = useState<UserProfile | null>(null);
   const [unreadCount, setUnreadCount] = useState<number>(0);
+  const [verifying, setVerifying] = useState(true);
 
   const fetchUnreadCount = useCallback(async () => {
     try {
@@ -30,33 +34,47 @@ export default function AdminLayout({
   useEffect(() => {
     let isMounted = true;
 
-    const initData = async () => {
+    const initAdmin = async () => {
       try {
-        const [user, notifs] = await Promise.allSettled([
-          apiClient.getMe() as Promise<UserProfile>,
-          notificationsApi.getMyNotifications(1, 1),
-        ]);
-
+        const user = (await apiClient.getMe()) as UserProfile;
         if (!isMounted) return;
 
-        if (user.status === "fulfilled" && user.value) {
-          setAdminUser(user.value);
+        if (user?.role !== "admin") {
+          router.replace(user?.role === "vendor" ? "/vendor/dashboard" : "/");
+          return;
         }
 
-        if (notifs.status === "fulfilled" && notifs.value) {
-          setUnreadCount(notifs.value.unreadCount || 0);
+        setAdminUser(user);
+        setVerifying(false);
+
+        const notifs = await notificationsApi
+          .getMyNotifications(1, 1)
+          .catch(() => null);
+        if (isMounted && notifs) {
+          setUnreadCount(notifs.unreadCount || 0);
         }
-      } catch (err) {
-        console.warn("Could not initialize layout data:", err);
+      } catch {
+        if (isMounted) {
+          router.replace("/login?redirect=/admin");
+        }
       }
     };
 
-    initData();
+    initAdmin();
 
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [router]);
+
+  if (verifying || !adminUser) {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center gap-2 bg-[#FAF9F6] text-xs text-[#76726E]">
+        <LuRefreshCw className="w-6 h-6 animate-spin text-[#C4956A]" />
+        Verifying admin access...
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-[#FAF9F6] font-sans">
