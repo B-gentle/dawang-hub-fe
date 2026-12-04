@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { Suspense, useEffect, useState, useCallback } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import {
@@ -24,7 +24,7 @@ import WalletLedgerTabs, {
   WalletLedgerTab,
 } from "@/components/vendor/WalletLedgerTabs";
 
-export default function AdminVendorTransactionsPage() {
+function VendorTransactionsContent() {
   const params = useParams<{ vendorId: string }>();
   const vendorId = params.vendorId;
 
@@ -271,5 +271,20 @@ export default function AdminVendorTransactionsPage() {
         loading={pageLoading}
       />
     </div>
+  );
+}
+
+export default function AdminVendorTransactionsPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="py-24 flex flex-col items-center justify-center gap-2 text-xs text-[#76726E]">
+          <LuRefreshCw className="w-6 h-6 animate-spin text-[#C4956A]" />
+          Loading vendor escrow &amp; payout ledger...
+        </div>
+      }
+    >
+      <VendorTransactionsContent />
+    </Suspense>
   );
 }

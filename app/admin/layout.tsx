@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, Suspense } from "react";
 import { useRouter } from "next/navigation";
 import { LuRefreshCw } from "react-icons/lu";
 import { AdminSidebar } from "@/components/layouts/AdminSidebar";
@@ -96,7 +96,18 @@ export default function AdminLayout({
       />
 
       <main className="lg:pl-64 pt-16 min-h-screen transition-all">
-        <div className="p-4 sm:p-8 max-w-7xl mx-auto">{children}</div>
+        <div className="p-4 sm:p-8 max-w-7xl mx-auto">
+          <Suspense
+            fallback={
+              <div className="py-24 flex flex-col items-center justify-center gap-2 text-xs text-[#76726E]">
+                <LuRefreshCw className="w-6 h-6 animate-spin text-[#C4956A]" />
+                Loading...
+              </div>
+            }
+          >
+            {children}
+          </Suspense>
+        </div>
       </main>
     </div>
   );
