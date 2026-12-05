@@ -127,8 +127,6 @@ export const CartProvider = ({ children }: { children: React.ReactNode }) => {
       const wasPreviouslySynced =
         localStorage.getItem(CART_SYNCED_FLAG_KEY) === "true";
 
-      // If the server cart is now empty and local items came from a previously synced session
-      // (or already carry server item IDs), the server cleared the cart (e.g. via Monnify webhook).
       if (remoteItems.length === 0) {
         const hasUnsyncedGuestItems =
           !wasPreviouslySynced && localItems.some((item) => !item.id);
@@ -140,7 +138,6 @@ export const CartProvider = ({ children }: { children: React.ReactNode }) => {
           return;
         }
 
-        // Push unsynced guest items up to the server cart on login
         const pushedItems: CartItem[] = [];
         for (const guestItem of localItems) {
           if (!isValidCartItem(guestItem)) continue;
@@ -164,7 +161,6 @@ export const CartProvider = ({ children }: { children: React.ReactNode }) => {
         return;
       }
 
-      // Server has active items: treat server items as source of truth and merge only unsynced guest items
       const mergedMap = new Map<string, CartItem>();
 
       for (const remote of remoteItems) {
@@ -452,4 +448,8 @@ export const useCart = () => {
     throw new Error("useCart must be used within a CartProvider");
   }
   return context;
+};
+
+export const useOptionalCart = () => {
+  return useContext(CartContext);
 };

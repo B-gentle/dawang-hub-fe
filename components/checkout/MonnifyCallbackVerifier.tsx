@@ -2,10 +2,12 @@
 
 import { useState, useEffect, useRef, Suspense } from "react";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
+import Cookies from "js-cookie";
 import { FiCheckCircle, FiXCircle, FiRefreshCw } from "react-icons/fi";
 import { paymentsApi, PaymentReason } from "@/lib/api/payments-api";
-import { useCart } from "@/context/CartContext";
+import { TOKEN_COOKIE_NAME } from "@/lib/api/fetcher";
+import { useOptionalCart } from "@/context/CartContext";
 
 const DRAFT_STORAGE_KEY = "dawang_vendor_setup_draft";
 
@@ -16,9 +18,9 @@ export interface MonnifyCallbackVerifierProps {
 function VerifierContent({
   defaultFlow = "ORDER_CHECKOUT",
 }: MonnifyCallbackVerifierProps) {
-  const router = useRouter();
   const searchParams = useSearchParams();
-  const { clearCart } = useCart();
+  const cartContext = useOptionalCart();
+  const clearCart = cartContext?.clearCart;
 
   const paymentReference =
     searchParams.get("paymentReference") ||
@@ -61,12 +63,23 @@ function VerifierContent({
           if (res.checkoutGroupId) setCheckoutGroupId(res.checkoutGroupId);
 
           if (flow === "ORDER_CHECKOUT") {
-            await clearCart();
+            if (clearCart) {
+              await clearCart();
+            }
           } else if (flow === "VENDOR_SETUP") {
-            sessionStorage.removeItem(DRAFT_STORAGE_KEY);
-            setTimeout(() => {
-              router.refresh();
-              router.replace("/vendor/dashboard");
+            try {
+              sessionStorage.removeItem(DRAFT_STORAGE_KEY);
+            } catch {
+              // Ignore storage access restrictions
+            }
+
+            const hasAuthCookie = Boolean(Cookies.get(TOKEN_COOKIE_NAME));
+            const nextDestination = hasAuthCookie
+              ? "/vendor/dashboard"
+              : "/login?redirect=%2Fvendor%2Fdashboard";
+
+            window.setTimeout(() => {
+              window.location.assign(nextDestination);
             }, 1500);
           }
         } else {
@@ -87,14 +100,7 @@ function VerifierContent({
       .finally(() => {
         setIsVerifying(false);
       });
-  }, [
-    hasRef,
-    paymentReference,
-    transactionReference,
-    inferredFlow,
-    router,
-    clearCart,
-  ]);
+  }, [hasRef, paymentReference, transactionReference, inferredFlow, clearCart]);
 
   if (hasRef && isVerifying) {
     return (

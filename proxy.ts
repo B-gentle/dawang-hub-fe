@@ -21,6 +21,7 @@ const SHARED_STORE_PREFIXES = [
   "/help",
   "/login",
   "/register",
+  "/verify-email",
   "/forgot-password",
   "/reset-password",
 ];
@@ -73,12 +74,16 @@ export function proxy(request: NextRequest) {
   ).toLowerCase();
 
   const isAdminRoute = pathname.startsWith("/admin");
+  const isVendorCallbackRoute =
+    pathname === "/vendor/setup/callback" ||
+    pathname.startsWith("/vendor/setup/callback/");
   const isVendorSetupRoute =
     pathname === "/vendor/setup" || pathname.startsWith("/vendor/setup/");
   const isVendorRoute = pathname.startsWith("/vendor");
 
   // 1. Auth & Role Protection for /admin and /vendor routes
-  if (isAdminRoute || isVendorRoute) {
+  // Allow /vendor/setup/callback through so Monnify redirects always verify the transaction
+  if ((isAdminRoute || isVendorRoute) && !isVendorCallbackRoute) {
     if (!payload) {
       const url = request.nextUrl.clone();
       url.pathname = isVendorSetupRoute ? "/register" : "/login";
