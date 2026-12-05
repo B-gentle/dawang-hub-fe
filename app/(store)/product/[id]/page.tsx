@@ -19,14 +19,14 @@ export async function generateMetadata({
 
     if (!product) {
       return {
-        title: "Product Not Found | DawangStores",
+        title: "Product Not Found | GlobexMall",
       };
     }
 
-    const title = `${product.name} | DawangStores`;
+    const title = `${product.name} | GlobexMall`;
     const description =
       product.description ||
-      `Shop ${product.name} for ₦${Number(product.price).toLocaleString()} at DawangStores. Express nationwide delivery available.`;
+      `Shop ${product.name} for ₦${Number(product.price).toLocaleString()} at GlobexMall. Express nationwide delivery available.`;
 
     // Get the primary product image
     const imageUrl =
@@ -60,7 +60,7 @@ export async function generateMetadata({
   } catch (error) {
     console.error("Error generating metadata for product page:", error);
     return {
-      title: "Luxury Collection | DawangStores",
+      title: "Luxury Collection | GlobexMall",
     };
   }
 }

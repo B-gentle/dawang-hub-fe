@@ -28,7 +28,7 @@ const DEFAULT_HERO_CONFIG: Partial<SystemConfig> = {
 };
 
 export default function Hero({
-  subtitle = "Welcome to the Dawang Experience",
+  subtitle = "Welcome to the GlobexMall Experience",
   title = "Fashion. Beauty. Lifestyle.",
   description = "Style that speaks, Quality that lasts",
   primaryCtaText = "Explore Catalog",

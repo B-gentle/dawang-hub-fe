@@ -5,7 +5,7 @@ const benefits = [
   {
     icon: FiUsers,
     title: "Reach ready-to-buy shoppers",
-    text: "List your products in front of the customers already shopping on Dawang Hub.",
+    text: "List your products in front of the customers already shopping on GlobexMall.",
   },
   {
     icon: FiShield,

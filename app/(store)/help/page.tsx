@@ -73,7 +73,7 @@ export default function PublicHelpCenterPage() {
   const whatsappDigits = whatsappContact.replace(/\D/g, "");
   const supportHref = whatsappDigits
     ? `https://wa.me/${whatsappDigits}`
-    : "mailto:support@dawanghub.com";
+    : "mailto:support@globexmall.com";
 
   return (
     <div className="min-h-screen bg-white font-sans text-[#151413]">

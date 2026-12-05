@@ -117,7 +117,7 @@ export function AdminSidebar({ isOpen = false, onClose }: AdminSidebarProps) {
                 className="flex flex-col items-center text-center w-full"
               >
                 <span className="font-heading text-2xl font-bold tracking-[0.25em] text-white leading-none">
-                  DAWANGHUB
+                  GlobexMall
                 </span>
                 <span className="text-[9px] font-bold tracking-[0.3em] uppercase text-[#C4956A] mt-1">
                   ADMIN STUDIO

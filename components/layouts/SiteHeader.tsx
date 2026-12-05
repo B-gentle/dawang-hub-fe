@@ -120,7 +120,7 @@ const SiteHeader = ({
 
   // Split site name into primary title and subtitle
   const nameParts = activeConfig.siteName.trim().split(" ");
-  const mainTitle = nameParts[0] || "DAWANG";
+  const mainTitle = nameParts[0] || "GlobexMall";
   const subTitle =
     nameParts.slice(1).join(" ") || (vendorId ? "STORE" : "STORES");
 
