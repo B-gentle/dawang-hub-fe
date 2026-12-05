@@ -22,14 +22,21 @@ export interface CreateOrderPayload {
   items?: OrderItemPayload[];
   paymentIntentId?: string;
   vendorId?: string;
+  couponCode?: string;
 }
 
+/**
+ * @deprecated Legacy Paystack initialization response. Use `InitializeMonnifyResponse` from `@/lib/api/payments-api` instead.
+ */
 export interface InitializePaymentResponse {
   authorization_url: string;
   access_code: string;
   reference: string;
 }
 
+/**
+ * @deprecated Legacy Paystack verification response. Use `VerifyMonnifyResponse` from `@/lib/api/payments-api` instead.
+ */
 export interface VerifyPaymentResponse {
   status: string;
   reference: string;
@@ -54,12 +61,23 @@ export interface ShipmentCheckpoint {
   timestamp: string;
 }
 
+export type OrderStatusFilter =
+  | "PENDING"
+  | "PAID"
+  | "SHIPPED"
+  | "AWAITING_CONFIRMATION"
+  | "DELIVERED"
+  | "DISPUTED"
+  | "CANCELLED";
+
 export interface OrderResponse {
   id: string;
   checkoutGroupId?: string | null;
   totalAmount: number;
   shippingFee?: number;
   vendorPayoutAmount?: number;
+  couponCode?: string | null;
+  couponApplied?: number;
   escrowCredited?: boolean;
   escrowReleased?: boolean;
   status: string;
@@ -86,6 +104,9 @@ export interface CheckoutOrderResponse extends OrderResponse {
   checkoutGroupId: string;
   orders: OrderResponse[];
   groupTotalAmount: number;
+  couponApplied: number;
+  groupPayableAmount: number;
+  fullyPaidByCoupon: boolean;
   isMultiVendor: boolean;
 }
 
@@ -100,18 +121,12 @@ export interface GetOrdersParams {
   skip?: number;
   limit?: number;
   sort?: "ASC" | "DESC";
+  status?: OrderStatusFilter;
   vendorId?: string;
 }
 
 export interface UpdateOrderStatusPayload {
-  status:
-    | "PENDING"
-    | "PAID"
-    | "SHIPPED"
-    | "AWAITING_CONFIRMATION"
-    | "DELIVERED"
-    | "DISPUTED"
-    | "CANCELLED";
+  status: OrderStatusFilter;
   courierName?: string;
   trackingNumber?: string;
   currentLocation?: string;
@@ -137,6 +152,7 @@ export const ordersApi = {
     if (params?.limit !== undefined)
       searchParams.set("limit", params.limit.toString());
     if (params?.sort) searchParams.set("sort", params.sort);
+    if (params?.status) searchParams.set("status", params.status);
 
     const queryString = searchParams.toString();
     return fetcher<PaginatedOrdersResponse>(
@@ -157,6 +173,11 @@ export const ordersApi = {
       body: JSON.stringify({ reason }),
     }),
 
+  cancelPendingOrder: (id: string) =>
+    fetcher<OrderResponse[]>(`/orders/${id}/cancel`, {
+      method: "PATCH",
+    }),
+
   getVendorOrders: (params?: GetOrdersParams) => {
     const searchParams = new URLSearchParams();
     if (params?.skip !== undefined)
@@ -164,6 +185,7 @@ export const ordersApi = {
     if (params?.limit !== undefined)
       searchParams.set("limit", params.limit.toString());
     if (params?.sort) searchParams.set("sort", params.sort);
+    if (params?.status) searchParams.set("status", params.status);
 
     const queryString = searchParams.toString();
     return fetcher<PaginatedOrdersResponse>(
@@ -184,6 +206,7 @@ export const ordersApi = {
     if (params?.limit !== undefined)
       searchParams.set("limit", params.limit.toString());
     if (params?.sort) searchParams.set("sort", params.sort);
+    if (params?.status) searchParams.set("status", params.status);
     if (params?.vendorId) searchParams.set("vendorId", params.vendorId);
 
     const queryString = searchParams.toString();
@@ -198,11 +221,17 @@ export const ordersApi = {
       body: JSON.stringify(payload),
     }),
 
+  /**
+   * @deprecated Legacy Paystack payment initialization. Use `paymentsApi.initializeMonnify({ reason: "ORDER_CHECKOUT", orderId })` from `@/lib/api/payments-api` instead.
+   */
   initializePayment: (orderId: string) =>
     fetcher<InitializePaymentResponse>(`/payments/initialize/${orderId}`, {
       method: "POST",
     }),
 
+  /**
+   * @deprecated Legacy Paystack payment verification. Use `paymentsApi.verifyMonnify(...)` from `@/lib/api/payments-api` instead.
+   */
   verifyPayment: (reference: string) =>
     fetcher<VerifyPaymentResponse>(`/payments/verify/${reference}`),
 

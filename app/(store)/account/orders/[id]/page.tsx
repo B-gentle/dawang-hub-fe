@@ -13,9 +13,12 @@ import {
   FiRefreshCw,
   FiClock,
   FiTruck,
+  FiCreditCard,
+  FiXCircle,
 } from "react-icons/fi";
 import { toast } from "sonner";
 import { ordersApi, OrderResponse } from "@/lib/api/orders-api";
+import { paymentsApi } from "@/lib/api/payments-api";
 import OrderDisputeModal from "@/components/account/OrderDisputeModal";
 
 const TOKEN_COOKIE_NAME =
@@ -29,6 +32,8 @@ export default function CustomerOrderDetailsPage() {
   const [order, setOrder] = useState<OrderResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [confirming, setConfirming] = useState(false);
+  const [paying, setPaying] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
   const [disputeModalOpen, setDisputeModalOpen] = useState(false);
   const [submittingDispute, setSubmittingDispute] = useState(false);
 
@@ -62,6 +67,57 @@ export default function CustomerOrderDetailsPage() {
       active = false;
     };
   }, [loadOrder]);
+
+  const handleResumePayment = async () => {
+    if (!order) return;
+    try {
+      setPaying(true);
+      const init = await paymentsApi.initializeMonnify({
+        reason: "ORDER_CHECKOUT",
+        orderId: order.id,
+      });
+      if (init?.checkoutUrl) {
+        window.location.assign(init.checkoutUrl);
+      } else {
+        toast.error("Could not initialize Monnify payment link");
+      }
+    } catch (err) {
+      toast.error(
+        err instanceof Error
+          ? err.message
+          : "Failed to initialize Monnify payment",
+      );
+    } finally {
+      setPaying(false);
+    }
+  };
+
+  const handleCancelOrder = async () => {
+    if (!order) return;
+    const hasCoupon = Number(order.couponApplied || 0) > 0;
+    const message = hasCoupon
+      ? `Cancel Order #${order.id.slice(0, 8).toUpperCase()}? Your applied coupon balance (₦${Number(order.couponApplied).toLocaleString()}) will be restored to your account immediately.`
+      : `Cancel unpaid Order #${order.id.slice(0, 8).toUpperCase()}?`;
+
+    if (!confirm(message)) return;
+
+    try {
+      setCancelling(true);
+      await ordersApi.cancelPendingOrder(order.id);
+      toast.success(
+        hasCoupon
+          ? "Order cancelled and coupon balance restored!"
+          : "Order cancelled.",
+      );
+      await loadOrder();
+    } catch (err) {
+      toast.error(
+        err instanceof Error ? err.message : "Failed to cancel order",
+      );
+    } finally {
+      setCancelling(false);
+    }
+  };
 
   const handleConfirmDelivery = async () => {
     if (!order) return;
@@ -129,10 +185,13 @@ export default function CustomerOrderDetailsPage() {
   }
 
   const normalizedStatus = order.status?.toUpperCase();
+  const isPending = normalizedStatus === "PENDING";
   const canConfirm = ["SHIPPED", "AWAITING_CONFIRMATION"].includes(
     normalizedStatus,
   );
   const canDispute = normalizedStatus === "AWAITING_CONFIRMATION";
+  const couponApplied = Number(order.couponApplied || 0);
+  const payableAmount = Math.max(0, Number(order.totalAmount) - couponApplied);
 
   return (
     <div className="min-h-screen bg-[#FAF9F6] font-sans text-[#151413] py-8 px-4 sm:px-8">
@@ -152,7 +211,7 @@ export default function CustomerOrderDetailsPage() {
 
         {/* Top Order Header & Actions */}
         <div className="bg-white border border-[#EAE8E4] rounded-xl p-6 flex flex-col gap-4">
-          <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
             <div>
               <span className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#C4956A]">
                 Order Reference
@@ -175,14 +234,38 @@ export default function CustomerOrderDetailsPage() {
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 w-full sm:w-auto">
+              {isPending && (
+                <>
+                  <button
+                    type="button"
+                    disabled={cancelling || paying}
+                    onClick={handleCancelOrder}
+                    className="w-full sm:w-auto px-4 py-2.5 border border-rose-200 bg-rose-50 text-rose-700 text-xs font-bold uppercase tracking-wider rounded-md hover:bg-rose-100 transition-colors flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+                  >
+                    <FiXCircle className="w-4 h-4 shrink-0" />
+                    {cancelling ? "Cancelling..." : "Cancel Order"}
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={paying || cancelling}
+                    onClick={handleResumePayment}
+                    className="w-full sm:w-auto px-5 py-2.5 bg-emerald-700 text-white text-xs font-bold uppercase tracking-wider rounded-md hover:bg-emerald-800 transition-colors flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+                  >
+                    <FiCreditCard className="w-4 h-4 shrink-0" />
+                    {paying ? "Redirecting..." : "Complete Payment"}
+                  </button>
+                </>
+              )}
+
               {canDispute && (
                 <button
                   type="button"
                   onClick={() => setDisputeModalOpen(true)}
-                  className="px-4 py-2.5 border border-rose-200 bg-rose-50 text-rose-700 text-xs font-bold uppercase tracking-wider rounded-md hover:bg-rose-100 transition-colors flex items-center gap-1.5 cursor-pointer"
+                  className="w-full sm:w-auto px-4 py-2.5 border border-rose-200 bg-rose-50 text-rose-700 text-xs font-bold uppercase tracking-wider rounded-md hover:bg-rose-100 transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
                 >
-                  <FiAlertTriangle className="w-4 h-4" /> Dispute Order
+                  <FiAlertTriangle className="w-4 h-4 shrink-0" /> Dispute Order
                 </button>
               )}
 
@@ -191,14 +274,30 @@ export default function CustomerOrderDetailsPage() {
                   type="button"
                   disabled={confirming}
                   onClick={handleConfirmDelivery}
-                  className="px-5 py-2.5 bg-emerald-700 text-white text-xs font-bold uppercase tracking-wider rounded-md hover:bg-emerald-800 transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                  className="w-full sm:w-auto px-5 py-2.5 bg-emerald-700 text-white text-xs font-bold uppercase tracking-wider rounded-md hover:bg-emerald-800 transition-colors flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
                 >
-                  <FiCheckCircle className="w-4 h-4" />
+                  <FiCheckCircle className="w-4 h-4 shrink-0" />
                   {confirming ? "Confirming..." : "Confirm Delivery"}
                 </button>
               )}
             </div>
           </div>
+
+          {isPending && (
+            <div className="p-3.5 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-start gap-2.5">
+              <FiClock className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+              <span>
+                This order is awaiting payment. Click{" "}
+                <strong>Complete Payment</strong> to pay{" "}
+                <strong>₦{payableAmount.toLocaleString()}</strong>
+                {couponApplied > 0
+                  ? ` (your ₦${couponApplied.toLocaleString()} coupon discount is already applied)`
+                  : ""}
+                , or click <strong>Cancel Order</strong> to release the order
+                and restore your coupon balance.
+              </span>
+            </div>
+          )}
 
           {canDispute && (
             <div className="p-3.5 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-start gap-2.5">
@@ -315,9 +414,22 @@ export default function CustomerOrderDetailsPage() {
               <span>Shipping Fee</span>
               <span>₦{Number(order.shippingFee || 0).toLocaleString()}</span>
             </div>
-            <div className="flex justify-between text-sm font-bold text-[#151413] pt-1 border-t border-[#EAE8E4]">
-              <span>Total Paid</span>
+            <div className="flex justify-between text-[#76726E]">
+              <span>Order Total</span>
               <span>₦{Number(order.totalAmount).toLocaleString()}</span>
+            </div>
+            {couponApplied > 0 && (
+              <div className="flex justify-between text-emerald-700 font-semibold">
+                <span>
+                  Account Coupon{" "}
+                  {order.couponCode ? `(${order.couponCode})` : ""}
+                </span>
+                <span>-₦{couponApplied.toLocaleString()}</span>
+              </div>
+            )}
+            <div className="flex justify-between text-sm font-bold text-[#151413] pt-1 border-t border-[#EAE8E4]">
+              <span>{isPending ? "Amount Due" : "Total Paid"}</span>
+              <span>₦{payableAmount.toLocaleString()}</span>
             </div>
           </div>
         </div>

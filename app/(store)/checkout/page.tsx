@@ -2,8 +2,16 @@
 
 import { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import Cookies from "js-cookie";
-import { FiArrowLeft, FiShoppingBag, FiAlertTriangle } from "react-icons/fi";
+import {
+  FiArrowLeft,
+  FiShoppingBag,
+  FiAlertTriangle,
+  FiTag,
+  FiCheck,
+  FiX,
+} from "react-icons/fi";
 import { toast } from "sonner";
 import { useCart } from "@/context/CartContext";
 import CheckoutForm, {
@@ -18,13 +26,15 @@ import { UserProfile } from "@/lib/api/auth-api";
 import { AddressPayload } from "@/lib/api/users-api";
 import { vendorApi } from "@/lib/api/vendor-api";
 import { systemConfigApi } from "@/lib/api/system-config-api";
+import { couponsApi, CouponItem } from "@/lib/api/coupons-api";
 import { groupCartItemsByVendor } from "@/lib/utils/cart-grouping";
 
 const TOKEN_COOKIE_NAME =
   process.env.NEXT_PUBLIC_AUTH_TOKEN_COOKIE_NAME || "dawang_token";
 
 export default function CheckoutPage() {
-  const { cart, isMounted } = useCart();
+  const router = useRouter();
+  const { cart, isMounted, clearCart } = useCart();
   const [isProcessing, setIsProcessing] = useState(false);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
@@ -55,6 +65,40 @@ export default function CheckoutPage() {
   const [shippingFee, setShippingFee] = useState<number>(5000);
   const [unsupportedStores, setUnsupportedStores] = useState<string[]>([]);
   const [checkingShipping, setCheckingShipping] = useState<boolean>(false);
+
+  // Account coupon state
+  const [availableCoupons, setAvailableCoupons] = useState<CouponItem[]>([]);
+  const [couponInput, setCouponInput] = useState("");
+  const [appliedCoupon, setAppliedCoupon] = useState<{
+    code: string;
+    remainingBalance: number;
+  } | null>(null);
+  const [validatingCoupon, setValidatingCoupon] = useState(false);
+
+  const itemsSubtotal = useMemo(
+    () =>
+      cart.reduce((sum, item) => {
+        const price = Number(
+          item.product.discountPrice ?? item.product.price ?? 0,
+        );
+        return sum + price * item.quantity;
+      }, 0),
+    [cart],
+  );
+  const grandTotalBeforeCoupon = Number(
+    (itemsSubtotal + shippingFee).toFixed(2),
+  );
+  const couponDeduction = appliedCoupon
+    ? Number(
+        Math.min(
+          appliedCoupon.remainingBalance,
+          grandTotalBeforeCoupon,
+        ).toFixed(2),
+      )
+    : 0;
+  const finalPayableAmount = Number(
+    Math.max(0, grandTotalBeforeCoupon - couponDeduction).toFixed(2),
+  );
 
   // Detect subdomain vendor only when cart has no explicit vendorId
   useEffect(() => {
@@ -125,7 +169,7 @@ export default function CheckoutPage() {
   const activeAvailableStates =
     isMultiVendor || !effectiveSingleVendorId ? [] : availableStates;
 
-  // Fetch user profile & default address
+  // Fetch user profile, default address & active coupons
   useEffect(() => {
     let active = true;
 
@@ -136,9 +180,10 @@ export default function CheckoutPage() {
       if (active) setIsLoggedIn(true);
 
       try {
-        const [userRes, addressesRes] = await Promise.allSettled([
+        const [userRes, addressesRes, couponsRes] = await Promise.allSettled([
           apiClient.getMe(),
           apiClient.getAddresses(),
+          couponsApi.getMyCoupons(),
         ]);
 
         if (!active) return;
@@ -155,6 +200,13 @@ export default function CheckoutPage() {
         ) {
           const addrs = addressesRes.value as AddressPayload[];
           defaultAddr = addrs.find((a) => a.isDefault) || addrs[0];
+        }
+
+        if (couponsRes.status === "fulfilled" && couponsRes.value?.coupons) {
+          const activeList = couponsRes.value.coupons.filter(
+            (c) => c.status === "ACTIVE" && Number(c.remainingBalance) > 0,
+          );
+          setAvailableCoupons(activeList);
         }
 
         if (user) {
@@ -261,6 +313,37 @@ export default function CheckoutPage() {
     };
   }, [vendorGroups, selectedState, isMultiVendor, subdomainVendorId]);
 
+  const handleApplyCouponCode = async (rawCode?: string) => {
+    const codeToApply = (rawCode ?? couponInput).trim().toUpperCase();
+    if (!codeToApply) {
+      toast.error("Enter a coupon code");
+      return;
+    }
+
+    try {
+      setValidatingCoupon(true);
+      const res = await couponsApi.validateCoupon({
+        code: codeToApply,
+        email: userProfile?.email,
+        orderTotal: grandTotalBeforeCoupon,
+      });
+      setAppliedCoupon({
+        code: res.code,
+        remainingBalance: Number(res.remainingBalance),
+      });
+      setCouponInput(res.code);
+      toast.success(
+        `Applied ₦${Number(res.applicableAmount).toLocaleString()} coupon!`,
+      );
+    } catch (err) {
+      toast.error(
+        err instanceof Error ? err.message : "Could not apply coupon",
+      );
+    } finally {
+      setValidatingCoupon(false);
+    }
+  };
+
   const handleCheckoutSubmit = async (shippingData: ShippingAddressData) => {
     if (cart.length === 0) {
       toast.error("Your shopping bag is empty");
@@ -308,10 +391,26 @@ export default function CheckoutPage() {
         vendorId: effectiveSingleVendorId,
         shippingAddress,
         items: itemsPayload,
+        ...(appliedCoupon ? { couponCode: appliedCoupon.code } : {}),
       });
 
       if (!checkoutRes?.id) {
         throw new Error("Failed to generate order reference.");
+      }
+
+      if (checkoutRes.fullyPaidByCoupon) {
+        clearCart?.();
+        toast.success(
+          "Order paid in full with your coupon! Confirmation email sent.",
+        );
+        router.push(
+          isLoggedIn
+            ? checkoutRes.isMultiVendor
+              ? "/account"
+              : `/account/orders/${checkoutRes.id}`
+            : "/shop",
+        );
+        return;
       }
 
       toast.info("Connecting to payment gateway...");
@@ -410,7 +509,91 @@ export default function CheckoutPage() {
             />
           </div>
 
-          <div className="lg:col-span-5">
+          <div className="lg:col-span-5 flex flex-col gap-4">
+            {/* Account Coupon Box */}
+            <div className="bg-[#FAF9F6] border border-[#EAE8E4] rounded-lg p-5 flex flex-col gap-3">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-bold uppercase tracking-wider text-[#151413] flex items-center gap-1.5">
+                  <FiTag className="w-3.5 h-3.5 text-[#C4956A]" /> Apply Coupon
+                </span>
+                {appliedCoupon && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAppliedCoupon(null);
+                      setCouponInput("");
+                    }}
+                    className="text-[11px] font-bold text-rose-600 hover:underline flex items-center gap-1 cursor-pointer"
+                  >
+                    <FiX className="w-3 h-3" /> Remove
+                  </button>
+                )}
+              </div>
+
+              {availableCoupons.length > 0 && !appliedCoupon && (
+                <div className="flex flex-wrap gap-1.5">
+                  {availableCoupons.map((c) => (
+                    <button
+                      key={c.id}
+                      type="button"
+                      onClick={() => handleApplyCouponCode(c.code)}
+                      className="px-2.5 py-1.5 bg-white border border-[#C4956A]/60 rounded-md text-[11px] font-mono font-bold text-[#151413] hover:bg-[#151413] hover:text-white transition-colors cursor-pointer"
+                    >
+                      Use {c.code} (₦
+                      {Number(c.remainingBalance).toLocaleString()})
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  placeholder="Enter coupon code (e.g. GM-CPN-...)"
+                  value={couponInput}
+                  disabled={Boolean(appliedCoupon) || validatingCoupon}
+                  onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
+                  className="flex-1 px-3 py-2 bg-white border border-[#EAE8E4] rounded-md text-xs font-mono uppercase focus:outline-hidden focus:border-[#C4956A] disabled:opacity-60"
+                />
+                <button
+                  type="button"
+                  disabled={
+                    Boolean(appliedCoupon) ||
+                    validatingCoupon ||
+                    !couponInput.trim()
+                  }
+                  onClick={() => handleApplyCouponCode()}
+                  className="px-4 py-2 bg-[#151413] text-white text-xs font-bold uppercase tracking-wider rounded-md hover:bg-[#2A2725] disabled:opacity-40 cursor-pointer"
+                >
+                  {validatingCoupon ? "..." : "Apply"}
+                </button>
+              </div>
+
+              {appliedCoupon && (
+                <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-md text-xs text-emerald-900 flex flex-col gap-1">
+                  <div className="flex items-center justify-between font-bold">
+                    <span className="flex items-center gap-1.5">
+                      <FiCheck className="w-3.5 h-3.5 text-emerald-700" />
+                      {appliedCoupon.code} Applied
+                    </span>
+                    <span>-₦{couponDeduction.toLocaleString()}</span>
+                  </div>
+                  <div className="flex items-center justify-between text-[11px] text-emerald-800">
+                    <span>
+                      Remaining coupon balance after order: ₦
+                      {Math.max(
+                        0,
+                        appliedCoupon.remainingBalance - couponDeduction,
+                      ).toLocaleString()}
+                    </span>
+                    <span className="font-bold">
+                      Due Now: ₦{finalPayableAmount.toLocaleString()}
+                    </span>
+                  </div>
+                </div>
+              )}
+            </div>
+
             <OrderSummaryCard
               shippingFee={shippingFee}
               storeShippingBreakdowns={storeShippingBreakdowns}

@@ -21,6 +21,7 @@ import { toast } from "sonner";
 import {
   ordersApi,
   OrderResponse,
+  OrderStatusFilter,
   PaginatedOrdersResponse,
   UpdateOrderStatusPayload,
 } from "@/lib/api/orders-api";
@@ -60,6 +61,7 @@ export default function OrdersManager({
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize] = useState(10);
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
+  const [sortOrder, setSortOrder] = useState<"DESC" | "ASC">("DESC");
   const [selectedVendorId, setSelectedVendorId] =
     useState<string>(initialVendorId);
   const [searchQuery, setSearchQuery] = useState("");
@@ -82,6 +84,10 @@ export default function OrdersManager({
     try {
       setLoading(true);
       const skip = (currentPage - 1) * pageSize;
+      const activeStatus =
+        statusFilter !== "ALL"
+          ? (statusFilter as OrderStatusFilter)
+          : undefined;
 
       let res: PaginatedOrdersResponse | OrderResponse[];
 
@@ -89,15 +95,21 @@ export default function OrdersManager({
         res = await ordersApi.getAllOrdersAdmin({
           skip,
           limit: pageSize,
-          sort: "DESC",
+          sort: sortOrder,
+          status: activeStatus,
           vendorId: selectedVendorId || undefined,
         });
       } else {
         res = await ordersApi
-          .getVendorOrders({ skip, limit: pageSize, sort: "DESC" })
+          .getVendorOrders({
+            skip,
+            limit: pageSize,
+            sort: sortOrder,
+            status: activeStatus,
+          })
           .catch(async () => {
             const dash = await vendorApi.getMyDashboard();
-            return (dash.recentOrders || []).map((o) => ({
+            const fallback = (dash.recentOrders || []).map((o) => ({
               id: o.id,
               totalAmount: o.totalAmount,
               vendorPayoutAmount: o.vendorPayoutAmount,
@@ -113,6 +125,10 @@ export default function OrdersManager({
                 state: "",
               },
             })) as OrderResponse[];
+
+            return activeStatus
+              ? fallback.filter((o) => o.status?.toUpperCase() === activeStatus)
+              : fallback;
           });
       }
 
@@ -145,7 +161,7 @@ export default function OrdersManager({
       active = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentPage, selectedVendorId, mode]);
+  }, [currentPage, statusFilter, sortOrder, selectedVendorId, mode]);
 
   const handleOpenDetails = async (order: OrderResponse) => {
     setSelectedOrder(order);
@@ -212,7 +228,7 @@ export default function OrdersManager({
     const confirmMessage =
       resolution === "RELEASE_TO_VENDOR"
         ? "Release escrow funds to the vendor's withdrawable balance and close this dispute?"
-        : "Cancel this order and deduct held escrow funds from the vendor's pending balance?";
+        : "Cancel this order, reverse vendor escrow, and issue an account refund coupon to the customer?";
 
     if (!confirm(confirmMessage)) return;
 
@@ -225,7 +241,7 @@ export default function OrdersManager({
       toast.success(
         resolution === "RELEASE_TO_VENDOR"
           ? "Dispute resolved: Escrow released to vendor."
-          : "Dispute resolved: Order cancelled & escrow reversed.",
+          : "Dispute resolved: Order cancelled & refund coupon issued.",
       );
       setResolutionNote("");
       setSelectedOrder(updated);
@@ -240,13 +256,6 @@ export default function OrdersManager({
   };
 
   const filteredOrders = orders.filter((order) => {
-    if (
-      statusFilter !== "ALL" &&
-      order.status?.toUpperCase() !== statusFilter
-    ) {
-      return false;
-    }
-
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase();
       const refMatches = order.id.toLowerCase().includes(q);
@@ -354,7 +363,7 @@ export default function OrdersManager({
             <FiSearch className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[#A39E98]" />
             <input
               type="text"
-              placeholder="Search by Order ID, customer name, or email..."
+              placeholder="Search current page by Order ID, customer name, or email..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               className="w-full pl-9 pr-8 py-2 bg-[#FAF9F6] border border-[#EAE8E4] rounded-md text-xs text-[#151413] focus:outline-hidden focus:border-[#C4956A] placeholder-[#A39E98]"
@@ -369,35 +378,54 @@ export default function OrdersManager({
             )}
           </div>
 
-          {mode === "admin" && vendors.length > 0 && (
-            <div className="flex items-center gap-2">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-[#76726E]">
-                Vendor:
-              </span>
-              <select
-                value={selectedVendorId}
-                onChange={(e) => {
-                  setSelectedVendorId(e.target.value);
-                  setCurrentPage(1);
-                }}
-                className="px-3 py-2 bg-[#FAF9F6] border border-[#EAE8E4] rounded-md text-xs font-semibold text-[#151413] focus:outline-hidden focus:border-[#C4956A] cursor-pointer"
-              >
-                <option value="">All Storefronts</option>
-                {vendors.map((v) => (
-                  <option key={v.id} value={v.id}>
-                    {v.storeName}
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
+          <div className="flex flex-wrap items-center gap-2">
+            {mode === "admin" && vendors.length > 0 && (
+              <div className="flex items-center gap-2">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-[#76726E]">
+                  Vendor:
+                </span>
+                <select
+                  value={selectedVendorId}
+                  onChange={(e) => {
+                    setSelectedVendorId(e.target.value);
+                    setCurrentPage(1);
+                  }}
+                  className="px-3 py-2 bg-[#FAF9F6] border border-[#EAE8E4] rounded-md text-xs font-semibold text-[#151413] focus:outline-hidden focus:border-[#C4956A] cursor-pointer"
+                >
+                  <option value="">All Storefronts</option>
+                  {vendors.map((v) => (
+                    <option key={v.id} value={v.id}>
+                      {v.storeName}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
+            <select
+              aria-label="Sort orders by date"
+              value={sortOrder}
+              disabled={loading}
+              onChange={(e) => {
+                setSortOrder(e.target.value as "DESC" | "ASC");
+                setCurrentPage(1);
+              }}
+              className="px-3 py-2 bg-[#FAF9F6] border border-[#EAE8E4] rounded-md text-xs font-semibold text-[#151413] focus:outline-hidden focus:border-[#C4956A] disabled:opacity-50 cursor-pointer"
+            >
+              <option value="DESC">Newest First (DESC)</option>
+              <option value="ASC">Oldest First (ASC)</option>
+            </select>
+          </div>
         </div>
 
         <div className="flex items-center gap-1 overflow-x-auto no-scrollbar pb-1 md:pb-0 pt-2 border-t border-[#EAE8E4]">
           {ORDER_STATUSES.map((status) => (
             <button
               key={status}
-              onClick={() => setStatusFilter(status)}
+              onClick={() => {
+                setStatusFilter(status);
+                setCurrentPage(1);
+              }}
               className={`px-3 py-1.5 rounded-md text-[11px] font-bold uppercase tracking-wider transition-colors shrink-0 cursor-pointer ${
                 statusFilter === status
                   ? status === "DISPUTED"
@@ -530,7 +558,8 @@ export default function OrdersManager({
         <div className="p-4 border-t border-[#EAE8E4] bg-[#FAF9F6] flex items-center justify-between text-xs text-[#76726E]">
           <span>
             Page <strong className="text-[#151413]">{currentPage}</strong> of{" "}
-            <strong className="text-[#151413]">{totalPages}</strong>
+            <strong className="text-[#151413]">{totalPages}</strong> (
+            {totalOrders} total)
           </span>
           <div className="flex items-center gap-2">
             <button
@@ -637,7 +666,7 @@ export default function OrdersManager({
                         >
                           {resolvingDispute
                             ? "Processing..."
-                            : "Cancel & Reverse Escrow"}
+                            : "Refund via Coupon"}
                         </button>
                       </div>
                     </div>
@@ -674,6 +703,17 @@ export default function OrdersManager({
                     ₦{Number(selectedOrder.shippingFee || 0).toLocaleString()}
                   </p>
                 </div>
+                {mode === "admin" &&
+                  Number(selectedOrder.couponApplied || 0) > 0 && (
+                    <div className="col-span-2 pt-2 border-t border-[#EAE8E4] flex items-center justify-between text-[11px]">
+                      <span className="text-[#76726E]">
+                        Coupon Applied ({selectedOrder.couponCode})
+                      </span>
+                      <span className="font-bold text-emerald-700">
+                        -₦{Number(selectedOrder.couponApplied).toLocaleString()}
+                      </span>
+                    </div>
+                  )}
               </div>
 
               {/* Customer Contact & Shipping Address */}
