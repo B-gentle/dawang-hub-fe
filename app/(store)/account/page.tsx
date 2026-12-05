@@ -44,6 +44,7 @@ import { couponsApi, CouponItem } from "@/lib/api/coupons-api";
 import AddressModal from "@/components/account/AddressModal";
 import EditProfileModal from "@/components/account/EditProfileModal";
 import OrderDisputeModal from "@/components/account/OrderDisputeModal";
+import ConfirmModal from "@/components/ui/ConfirmModal";
 
 const TOKEN_COOKIE_NAME =
   process.env.NEXT_PUBLIC_AUTH_TOKEN_COOKIE_NAME || "dawang_token";
@@ -62,6 +63,11 @@ const ORDER_STATUS_OPTIONS: Array<{
   { value: "DISPUTED", label: "Disputed" },
   { value: "CANCELLED", label: "Cancelled" },
 ];
+
+type AccountConfirmAction =
+  | { type: "CANCEL_ORDER"; order: OrderResponse }
+  | { type: "CONFIRM_DELIVERY"; orderId: string }
+  | { type: "DELETE_ADDRESS"; address: AddressPayload };
 
 function getStatusBadgeClasses(status: string): string {
   switch (status?.toUpperCase()) {
@@ -108,6 +114,12 @@ export default function AccountPage() {
   const [cancellingOrderId, setCancellingOrderId] = useState<string | null>(
     null,
   );
+  const [deletingAddressId, setDeletingAddressId] = useState<string | null>(
+    null,
+  );
+  const [confirmAction, setConfirmAction] =
+    useState<AccountConfirmAction | null>(null);
+
   const [disputeTargetOrderId, setDisputeTargetOrderId] = useState<
     string | null
   >(null);
@@ -260,14 +272,8 @@ export default function AccountPage() {
     }
   };
 
-  const handleCancelPendingOrder = async (order: OrderResponse) => {
+  const executeCancelPendingOrder = async (order: OrderResponse) => {
     const hasCoupon = Number(order.couponApplied || 0) > 0;
-    const message = hasCoupon
-      ? `Cancel Order #${order.id.slice(0, 8).toUpperCase()}? Your applied coupon balance (₦${Number(order.couponApplied).toLocaleString()}) will be restored to your account immediately.`
-      : `Cancel unpaid Order #${order.id.slice(0, 8).toUpperCase()}?`;
-
-    if (!confirm(message)) return;
-
     try {
       setCancellingOrderId(order.id);
       await ordersApi.cancelPendingOrder(order.id);
@@ -276,6 +282,7 @@ export default function AccountPage() {
           ? "Order cancelled and coupon balance restored!"
           : "Unpaid order cancelled.",
       );
+      setConfirmAction(null);
       await Promise.all([
         fetchOrdersPage(page, statusFilter, sortOrder),
         refreshCoupons(),
@@ -289,19 +296,12 @@ export default function AccountPage() {
     }
   };
 
-  const handleConfirmDelivery = async (orderId: string) => {
-    if (
-      !confirm(
-        "Confirm that you have received this order in good condition? This will release the payment from escrow to the vendor.",
-      )
-    ) {
-      return;
-    }
-
+  const executeConfirmDelivery = async (orderId: string) => {
     try {
       setConfirmingOrderId(orderId);
       await ordersApi.confirmOrderDelivery(orderId);
       toast.success("Delivery confirmed! Thank you for shopping with us.");
+      setConfirmAction(null);
       await fetchOrdersPage(page, statusFilter, sortOrder);
     } catch (err) {
       toast.error(
@@ -309,6 +309,37 @@ export default function AccountPage() {
       );
     } finally {
       setConfirmingOrderId(null);
+    }
+  };
+
+  const executeDeleteAddress = async (id: string) => {
+    try {
+      setDeletingAddressId(id);
+      await apiClient.deleteAddress(id);
+      toast.success("Address removed");
+      setConfirmAction(null);
+      await loadAccountData();
+    } catch (err: unknown) {
+      const msg =
+        err instanceof Error ? err.message : "Failed to delete address";
+      toast.error(msg);
+    } finally {
+      setDeletingAddressId(null);
+    }
+  };
+
+  const handleConfirmModalProceed = async () => {
+    if (!confirmAction) return;
+
+    if (confirmAction.type === "CANCEL_ORDER") {
+      await executeCancelPendingOrder(confirmAction.order);
+    } else if (confirmAction.type === "CONFIRM_DELIVERY") {
+      await executeConfirmDelivery(confirmAction.orderId);
+    } else if (
+      confirmAction.type === "DELETE_ADDRESS" &&
+      confirmAction.address.id
+    ) {
+      await executeDeleteAddress(confirmAction.address.id);
     }
   };
 
@@ -373,18 +404,6 @@ export default function AccountPage() {
     }
   };
 
-  const handleDeleteAddress = async (id: string) => {
-    try {
-      await apiClient.deleteAddress(id);
-      toast.success("Address removed");
-      await loadAccountData();
-    } catch (err: unknown) {
-      const msg =
-        err instanceof Error ? err.message : "Failed to delete address";
-      toast.error(msg);
-    }
-  };
-
   if (loading) {
     return (
       <div className="min-h-[60vh] flex flex-col items-center justify-center gap-2 text-xs text-[#76726E]">
@@ -406,6 +425,85 @@ export default function AccountPage() {
     ["SHIPPED", "AWAITING_CONFIRMATION"].includes(o.status?.toUpperCase()),
   );
   const totalPages = Math.max(1, Math.ceil(totalOrders / ORDERS_PAGE_LIMIT));
+
+  const isConfirmModalLoading = Boolean(
+    cancellingOrderId || confirmingOrderId || deletingAddressId,
+  );
+
+  const renderConfirmModalProps = () => {
+    if (!confirmAction) {
+      return {
+        isOpen: false,
+        title: "",
+        description: "",
+      };
+    }
+
+    if (confirmAction.type === "CANCEL_ORDER") {
+      const { order } = confirmAction;
+      const couponApplied = Number(order.couponApplied || 0);
+      return {
+        isOpen: true,
+        variant: "danger" as const,
+        title: `Cancel Order #${order.id.slice(0, 8).toUpperCase()}`,
+        confirmLabel: "Yes, Cancel Order",
+        cancelLabel: "Keep Order",
+        description:
+          couponApplied > 0 ? (
+            <p>
+              Are you sure you want to cancel unpaid order{" "}
+              <strong>#{order.id.slice(0, 8).toUpperCase()}</strong>? Your
+              applied coupon balance of{" "}
+              <strong className="text-emerald-700">
+                ₦{couponApplied.toLocaleString()}
+              </strong>{" "}
+              will be restored to your account immediately.
+            </p>
+          ) : (
+            <p>
+              Are you sure you want to cancel unpaid order{" "}
+              <strong>#{order.id.slice(0, 8).toUpperCase()}</strong>? This
+              action cannot be undone.
+            </p>
+          ),
+      };
+    }
+
+    if (confirmAction.type === "CONFIRM_DELIVERY") {
+      return {
+        isOpen: true,
+        variant: "success" as const,
+        title: `Confirm Delivery #${confirmAction.orderId.slice(0, 8).toUpperCase()}`,
+        confirmLabel: "Yes, Confirm Delivery",
+        cancelLabel: "Not Yet",
+        description: (
+          <p>
+            Confirm that you have received order{" "}
+            <strong>#{confirmAction.orderId.slice(0, 8).toUpperCase()}</strong>{" "}
+            in good condition? This will immediately release the payment from
+            escrow to the vendor.
+          </p>
+        ),
+      };
+    }
+
+    return {
+      isOpen: true,
+      variant: "danger" as const,
+      title: "Remove Saved Address",
+      confirmLabel: "Remove Address",
+      cancelLabel: "Keep Address",
+      description: (
+        <p>
+          Are you sure you want to delete{" "}
+          <strong>{confirmAction.address.streetAddress}</strong> from your saved
+          delivery addresses?
+        </p>
+      ),
+    };
+  };
+
+  const confirmModalConfig = renderConfirmModalProps();
 
   return (
     <div className="min-h-screen bg-white font-sans text-[#151413]">
@@ -548,7 +646,11 @@ export default function AccountPage() {
                           </button>
                           <button
                             onClick={() =>
-                              addr.id && handleDeleteAddress(addr.id)
+                              addr.id &&
+                              setConfirmAction({
+                                type: "DELETE_ADDRESS",
+                                address: addr,
+                              })
                             }
                             className="text-rose-500 hover:text-rose-700 p-1 cursor-pointer"
                           >
@@ -725,7 +827,12 @@ export default function AccountPage() {
                             <button
                               type="button"
                               disabled={confirmingOrderId === order.id}
-                              onClick={() => handleConfirmDelivery(order.id)}
+                              onClick={() =>
+                                setConfirmAction({
+                                  type: "CONFIRM_DELIVERY",
+                                  orderId: order.id,
+                                })
+                              }
                               className="px-4 py-2 bg-emerald-700 text-white text-[11px] font-bold uppercase tracking-wider rounded-md hover:bg-emerald-800 transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                             >
                               <FiCheckCircle className="w-3.5 h-3.5" />
@@ -922,7 +1029,12 @@ export default function AccountPage() {
                                 cancellingOrderId === order.id ||
                                 payingOrderId === order.id
                               }
-                              onClick={() => handleCancelPendingOrder(order)}
+                              onClick={() =>
+                                setConfirmAction({
+                                  type: "CANCEL_ORDER",
+                                  order,
+                                })
+                              }
                               className="w-full sm:w-auto px-3.5 py-2.5 sm:py-2 border border-rose-200 bg-rose-50 text-rose-700 text-[11px] font-bold uppercase tracking-wider rounded-md hover:bg-rose-100 transition-colors flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
                             >
                               <FiXCircle className="w-3.5 h-3.5 shrink-0" />
@@ -978,6 +1090,14 @@ export default function AccountPage() {
           </div>
         </div>
       </div>
+
+      {/* Reusable System Confirmation Modal */}
+      <ConfirmModal
+        {...confirmModalConfig}
+        loading={isConfirmModalLoading}
+        onCancel={() => setConfirmAction(null)}
+        onConfirm={handleConfirmModalProceed}
+      />
 
       {/* Dispute Modal */}
       <OrderDisputeModal

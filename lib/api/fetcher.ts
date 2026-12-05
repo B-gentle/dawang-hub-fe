@@ -46,9 +46,9 @@ export async function fetcher<T>(
         typeof window !== "undefined" &&
         window.location.pathname.startsWith("/admin")
       ) {
-        window.location.assign(
-          `/login?redirect=${encodeURIComponent(window.location.pathname)}`,
-        );
+        const loginUrl = new URL("/login", window.location.origin);
+        loginUrl.searchParams.set("redirect", window.location.pathname);
+        window.location.assign(loginUrl.toString());
       }
 
       const authErr = new Error(

@@ -2,7 +2,7 @@
 
 import { Suspense, useEffect, useRef, useState, useCallback } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   FiMail,
   FiCheckCircle,
@@ -17,6 +17,7 @@ import { vendorApi } from "@/lib/api/vendor-api";
 import { getSafeRedirect } from "@/lib/utils/redirect";
 
 function VerifyEmailContent() {
+  const router = useRouter();
   const searchParams = useSearchParams();
   const tokenParam = searchParams.get("token") || "";
   const emailParam = searchParams.get("email") || "";
@@ -53,10 +54,11 @@ function VerifyEmailContent() {
       }
 
       window.setTimeout(() => {
-        window.location.assign(destination);
+        router.push(destination);
+        router.refresh();
       }, 600);
     },
-    [requestedRedirect],
+    [requestedRedirect, router],
   );
 
   // Auto-verify if ?token=... is present in URL

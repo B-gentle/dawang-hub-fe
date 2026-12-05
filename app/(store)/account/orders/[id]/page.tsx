@@ -20,9 +20,12 @@ import { toast } from "sonner";
 import { ordersApi, OrderResponse } from "@/lib/api/orders-api";
 import { paymentsApi } from "@/lib/api/payments-api";
 import OrderDisputeModal from "@/components/account/OrderDisputeModal";
+import ConfirmModal from "@/components/ui/ConfirmModal";
 
 const TOKEN_COOKIE_NAME =
   process.env.NEXT_PUBLIC_AUTH_TOKEN_COOKIE_NAME || "dawang_token";
+
+type OrderConfirmAction = "CANCEL_ORDER" | "CONFIRM_DELIVERY" | null;
 
 export default function CustomerOrderDetailsPage() {
   const params = useParams<{ id: string }>();
@@ -34,6 +37,7 @@ export default function CustomerOrderDetailsPage() {
   const [confirming, setConfirming] = useState(false);
   const [paying, setPaying] = useState(false);
   const [cancelling, setCancelling] = useState(false);
+  const [confirmAction, setConfirmAction] = useState<OrderConfirmAction>(null);
   const [disputeModalOpen, setDisputeModalOpen] = useState(false);
   const [submittingDispute, setSubmittingDispute] = useState(false);
 
@@ -92,14 +96,9 @@ export default function CustomerOrderDetailsPage() {
     }
   };
 
-  const handleCancelOrder = async () => {
+  const executeCancelOrder = async () => {
     if (!order) return;
     const hasCoupon = Number(order.couponApplied || 0) > 0;
-    const message = hasCoupon
-      ? `Cancel Order #${order.id.slice(0, 8).toUpperCase()}? Your applied coupon balance (₦${Number(order.couponApplied).toLocaleString()}) will be restored to your account immediately.`
-      : `Cancel unpaid Order #${order.id.slice(0, 8).toUpperCase()}?`;
-
-    if (!confirm(message)) return;
 
     try {
       setCancelling(true);
@@ -109,6 +108,7 @@ export default function CustomerOrderDetailsPage() {
           ? "Order cancelled and coupon balance restored!"
           : "Order cancelled.",
       );
+      setConfirmAction(null);
       await loadOrder();
     } catch (err) {
       toast.error(
@@ -119,20 +119,14 @@ export default function CustomerOrderDetailsPage() {
     }
   };
 
-  const handleConfirmDelivery = async () => {
+  const executeConfirmDelivery = async () => {
     if (!order) return;
-    if (
-      !confirm(
-        "Confirm that you have received this order in good condition? This releases escrow funds to the vendor.",
-      )
-    ) {
-      return;
-    }
 
     try {
       setConfirming(true);
       await ordersApi.confirmOrderDelivery(order.id);
       toast.success("Order delivery confirmed!");
+      setConfirmAction(null);
       await loadOrder();
     } catch (err) {
       toast.error(
@@ -140,6 +134,14 @@ export default function CustomerOrderDetailsPage() {
       );
     } finally {
       setConfirming(false);
+    }
+  };
+
+  const handleConfirmModalProceed = async () => {
+    if (confirmAction === "CANCEL_ORDER") {
+      await executeCancelOrder();
+    } else if (confirmAction === "CONFIRM_DELIVERY") {
+      await executeConfirmDelivery();
     }
   };
 
@@ -192,6 +194,7 @@ export default function CustomerOrderDetailsPage() {
   const canDispute = normalizedStatus === "AWAITING_CONFIRMATION";
   const couponApplied = Number(order.couponApplied || 0);
   const payableAmount = Math.max(0, Number(order.totalAmount) - couponApplied);
+  const shortOrderId = order.id.slice(0, 8).toUpperCase();
 
   return (
     <div className="min-h-screen bg-[#FAF9F6] font-sans text-[#151413] py-8 px-4 sm:px-8">
@@ -217,7 +220,7 @@ export default function CustomerOrderDetailsPage() {
                 Order Reference
               </span>
               <h1 className="font-heading text-2xl font-bold mt-0.5">
-                #{order.id.slice(0, 8).toUpperCase()}
+                #{shortOrderId}
               </h1>
               <div className="flex flex-wrap items-center gap-2 mt-1">
                 {order.vendor?.storeName && (
@@ -240,7 +243,7 @@ export default function CustomerOrderDetailsPage() {
                   <button
                     type="button"
                     disabled={cancelling || paying}
-                    onClick={handleCancelOrder}
+                    onClick={() => setConfirmAction("CANCEL_ORDER")}
                     className="w-full sm:w-auto px-4 py-2.5 border border-rose-200 bg-rose-50 text-rose-700 text-xs font-bold uppercase tracking-wider rounded-md hover:bg-rose-100 transition-colors flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
                   >
                     <FiXCircle className="w-4 h-4 shrink-0" />
@@ -273,7 +276,7 @@ export default function CustomerOrderDetailsPage() {
                 <button
                   type="button"
                   disabled={confirming}
-                  onClick={handleConfirmDelivery}
+                  onClick={() => setConfirmAction("CONFIRM_DELIVERY")}
                   className="w-full sm:w-auto px-5 py-2.5 bg-emerald-700 text-white text-xs font-bold uppercase tracking-wider rounded-md hover:bg-emerald-800 transition-colors flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
                 >
                   <FiCheckCircle className="w-4 h-4 shrink-0" />
@@ -456,6 +459,53 @@ export default function CustomerOrderDetailsPage() {
           </div>
         )}
       </div>
+
+      {/* Reusable System Confirmation Modal */}
+      <ConfirmModal
+        isOpen={Boolean(confirmAction)}
+        variant={confirmAction === "CANCEL_ORDER" ? "danger" : "success"}
+        title={
+          confirmAction === "CANCEL_ORDER"
+            ? `Cancel Order #${shortOrderId}`
+            : `Confirm Delivery #${shortOrderId}`
+        }
+        confirmLabel={
+          confirmAction === "CANCEL_ORDER"
+            ? "Yes, Cancel Order"
+            : "Yes, Confirm Delivery"
+        }
+        cancelLabel={
+          confirmAction === "CANCEL_ORDER" ? "Keep Order" : "Not Yet"
+        }
+        loading={cancelling || confirming}
+        description={
+          confirmAction === "CANCEL_ORDER" ? (
+            couponApplied > 0 ? (
+              <p>
+                Are you sure you want to cancel unpaid order{" "}
+                <strong>#{shortOrderId}</strong>? Your applied coupon balance of{" "}
+                <strong className="text-emerald-700">
+                  ₦{couponApplied.toLocaleString()}
+                </strong>{" "}
+                will be restored to your account immediately.
+              </p>
+            ) : (
+              <p>
+                Are you sure you want to cancel unpaid order{" "}
+                <strong>#{shortOrderId}</strong>? This action cannot be undone.
+              </p>
+            )
+          ) : (
+            <p>
+              Confirm that you have received order{" "}
+              <strong>#{shortOrderId}</strong> in good condition? This
+              immediately releases escrow funds to the vendor.
+            </p>
+          )
+        }
+        onCancel={() => setConfirmAction(null)}
+        onConfirm={handleConfirmModalProceed}
+      />
 
       <OrderDisputeModal
         isOpen={disputeModalOpen}
