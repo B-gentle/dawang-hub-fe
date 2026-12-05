@@ -188,10 +188,7 @@ export default function CustomerOrderDetailsPage() {
 
   const normalizedStatus = order.status?.toUpperCase();
   const isPending = normalizedStatus === "PENDING";
-  const canConfirm = ["SHIPPED", "AWAITING_CONFIRMATION"].includes(
-    normalizedStatus,
-  );
-  const canDispute = normalizedStatus === "AWAITING_CONFIRMATION";
+  const isAwaitingConfirmation = normalizedStatus === "AWAITING_CONFIRMATION";
   const couponApplied = Number(order.couponApplied || 0);
   const payableAmount = Math.max(0, Number(order.totalAmount) - couponApplied);
   const shortOrderId = order.id.slice(0, 8).toUpperCase();
@@ -262,26 +259,27 @@ export default function CustomerOrderDetailsPage() {
                 </>
               )}
 
-              {canDispute && (
-                <button
-                  type="button"
-                  onClick={() => setDisputeModalOpen(true)}
-                  className="w-full sm:w-auto px-4 py-2.5 border border-rose-200 bg-rose-50 text-rose-700 text-xs font-bold uppercase tracking-wider rounded-md hover:bg-rose-100 transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
-                >
-                  <FiAlertTriangle className="w-4 h-4 shrink-0" /> Dispute Order
-                </button>
-              )}
+              {isAwaitingConfirmation && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setDisputeModalOpen(true)}
+                    className="w-full sm:w-auto px-4 py-2.5 border border-rose-200 bg-rose-50 text-rose-700 text-xs font-bold uppercase tracking-wider rounded-md hover:bg-rose-100 transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
+                  >
+                    <FiAlertTriangle className="w-4 h-4 shrink-0" /> Dispute
+                    Order
+                  </button>
 
-              {canConfirm && (
-                <button
-                  type="button"
-                  disabled={confirming}
-                  onClick={() => setConfirmAction("CONFIRM_DELIVERY")}
-                  className="w-full sm:w-auto px-5 py-2.5 bg-emerald-700 text-white text-xs font-bold uppercase tracking-wider rounded-md hover:bg-emerald-800 transition-colors flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
-                >
-                  <FiCheckCircle className="w-4 h-4 shrink-0" />
-                  {confirming ? "Confirming..." : "Confirm Delivery"}
-                </button>
+                  <button
+                    type="button"
+                    disabled={confirming}
+                    onClick={() => setConfirmAction("CONFIRM_DELIVERY")}
+                    className="w-full sm:w-auto px-5 py-2.5 bg-emerald-700 text-white text-xs font-bold uppercase tracking-wider rounded-md hover:bg-emerald-800 transition-colors flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+                  >
+                    <FiCheckCircle className="w-4 h-4 shrink-0" />
+                    {confirming ? "Confirming..." : "Confirm Delivery"}
+                  </button>
+                </>
               )}
             </div>
           </div>
@@ -302,7 +300,7 @@ export default function CustomerOrderDetailsPage() {
             </div>
           )}
 
-          {canDispute && (
+          {isAwaitingConfirmation && (
             <div className="p-3.5 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-start gap-2.5">
               <FiClock className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
               <span>

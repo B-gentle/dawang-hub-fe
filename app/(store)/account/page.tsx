@@ -421,7 +421,7 @@ export default function AccountPage() {
     vendorStore?.id,
   );
 
-  const awaitingConfirmationOrders = orders.filter((o) =>
+  const activeShipments = orders.filter((o) =>
     ["SHIPPED", "AWAITING_CONFIRMATION"].includes(o.status?.toUpperCase()),
   );
   const totalPages = Math.max(1, Math.ceil(totalOrders / ORDERS_PAGE_LIMIT));
@@ -762,8 +762,8 @@ export default function AccountPage() {
 
           {/* Order History & Live Shipment Tracking Column */}
           <div className="lg:col-span-7 flex flex-col gap-6">
-            {/* Active Shipments Awaiting Delivery Confirmation */}
-            {awaitingConfirmationOrders.length > 0 && (
+            {/* Active Shipments & Delivery Confirmation */}
+            {activeShipments.length > 0 && (
               <div className="bg-[#FAF9F6] border border-[#C4956A]/50 rounded-lg p-5 flex flex-col gap-4">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-bold uppercase tracking-wider text-[#151413] flex items-center gap-1.5">
@@ -773,8 +773,8 @@ export default function AccountPage() {
                 </div>
 
                 <div className="flex flex-col gap-3">
-                  {awaitingConfirmationOrders.map((order) => {
-                    const isAwaiting =
+                  {activeShipments.map((order) => {
+                    const isAwaitingConfirmation =
                       order.status?.toUpperCase() === "AWAITING_CONFIRMATION";
                     return (
                       <div
@@ -810,8 +810,8 @@ export default function AccountPage() {
                             </p>
                           </div>
 
-                          <div className="flex flex-wrap items-center gap-2">
-                            {isAwaiting && (
+                          {isAwaitingConfirmation && (
+                            <div className="flex flex-wrap items-center gap-2">
                               <button
                                 type="button"
                                 onClick={() =>
@@ -822,28 +822,28 @@ export default function AccountPage() {
                                 <FiAlertTriangle className="w-3.5 h-3.5" />
                                 Dispute
                               </button>
-                            )}
 
-                            <button
-                              type="button"
-                              disabled={confirmingOrderId === order.id}
-                              onClick={() =>
-                                setConfirmAction({
-                                  type: "CONFIRM_DELIVERY",
-                                  orderId: order.id,
-                                })
-                              }
-                              className="px-4 py-2 bg-emerald-700 text-white text-[11px] font-bold uppercase tracking-wider rounded-md hover:bg-emerald-800 transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-                            >
-                              <FiCheckCircle className="w-3.5 h-3.5" />
-                              {confirmingOrderId === order.id
-                                ? "Confirming..."
-                                : "Confirm Delivery"}
-                            </button>
-                          </div>
+                              <button
+                                type="button"
+                                disabled={confirmingOrderId === order.id}
+                                onClick={() =>
+                                  setConfirmAction({
+                                    type: "CONFIRM_DELIVERY",
+                                    orderId: order.id,
+                                  })
+                                }
+                                className="px-4 py-2 bg-emerald-700 text-white text-[11px] font-bold uppercase tracking-wider rounded-md hover:bg-emerald-800 transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                              >
+                                <FiCheckCircle className="w-3.5 h-3.5" />
+                                {confirmingOrderId === order.id
+                                  ? "Confirming..."
+                                  : "Confirm Delivery"}
+                              </button>
+                            </div>
+                          )}
                         </div>
 
-                        {isAwaiting && (
+                        {isAwaitingConfirmation && (
                           <p className="text-[11px] text-[#76726E] bg-amber-50/70 border border-amber-200/70 rounded px-3 py-2">
                             Funds will automatically release to the vendor 24
                             hours after delivery unless you dispute this order.
