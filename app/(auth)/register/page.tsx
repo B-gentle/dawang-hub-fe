@@ -7,6 +7,8 @@ import {
   FiUser,
   FiMail,
   FiLock,
+  FiEye,
+  FiEyeOff,
   FiArrowRight,
   FiShield,
   FiLoader,
@@ -28,6 +30,7 @@ function RegisterForm() {
     password: "",
   });
 
+  const [showPassword, setShowPassword] = useState(false);
   const [termsAccepted, setTermsAccepted] = useState(false);
   const [loading, setLoading] = useState(false);
   const [redirecting, setRedirecting] = useState(false);
@@ -182,7 +185,7 @@ function RegisterForm() {
             </label>
             <div className="relative">
               <input
-                type="password"
+                type={showPassword ? "text" : "password"}
                 name="password"
                 required
                 minLength={6}
@@ -190,9 +193,22 @@ function RegisterForm() {
                 value={formData.password}
                 onChange={handleChange}
                 placeholder="At least 6 characters"
-                className="w-full pl-9 pr-3 py-2.5 bg-white border border-[#EAE8E4] rounded-md text-xs text-[#151413] focus:outline-hidden focus:border-[#C4956A] disabled:opacity-60"
+                className="w-full pl-9 pr-10 py-2.5 bg-white border border-[#EAE8E4] rounded-md text-xs text-[#151413] focus:outline-hidden focus:border-[#C4956A] disabled:opacity-60"
               />
               <FiLock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#A39E98]" />
+              <button
+                type="button"
+                disabled={isBusy}
+                onClick={() => setShowPassword((prev) => !prev)}
+                aria-label={showPassword ? "Hide password" : "Show password"}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-[#A39E98] hover:text-[#151413] transition-colors cursor-pointer disabled:opacity-60"
+              >
+                {showPassword ? (
+                  <FiEyeOff className="w-4 h-4" />
+                ) : (
+                  <FiEye className="w-4 h-4" />
+                )}
+              </button>
             </div>
           </div>
 
