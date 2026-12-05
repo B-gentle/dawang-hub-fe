@@ -406,6 +406,16 @@ export const vendorApi = {
       `/vendors/admin/${vendorId}/wallet${buildWalletQueryString(query)}`,
     ),
 
+  syncVendorWithdrawalAdmin: (
+    withdrawalId: string,
+  ): Promise<VendorWithdrawalRecord> =>
+    fetcher<VendorWithdrawalRecord>(
+      `/vendors/admin/withdrawals/${withdrawalId}/sync`,
+      {
+        method: "POST",
+      },
+    ),
+
   getPlatformTransactionsAdmin: (query?: {
     page?: number;
     limit?: number;

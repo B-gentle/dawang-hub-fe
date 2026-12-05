@@ -1,6 +1,6 @@
 "use client";
 
-import { LuChevronLeft, LuChevronRight } from "react-icons/lu";
+import { LuChevronLeft, LuChevronRight, LuRefreshCw } from "react-icons/lu";
 import {
   VendorWalletResponse,
   WalletLedgerPagination,
@@ -16,6 +16,8 @@ interface WalletLedgerTabsProps {
   withdrawals: VendorWalletResponse["withdrawals"];
   pagination?: WalletLedgerPagination;
   onPageChange?: (tab: WalletLedgerTab, page: number) => void;
+  onSyncWithdrawal?: (withdrawalId: string) => void;
+  syncingWithdrawalId?: string | null;
   loading?: boolean;
 }
 
@@ -27,6 +29,8 @@ export default function WalletLedgerTabs({
   withdrawals = [],
   pagination,
   onPageChange,
+  onSyncWithdrawal,
+  syncingWithdrawalId = null,
   loading = false,
 }: WalletLedgerTabsProps) {
   const pendingCount = pagination?.pending.total ?? pendingTransactions.length;
@@ -166,39 +170,62 @@ export default function WalletLedgerTabs({
                 No bank payouts requested yet.
               </p>
             ) : (
-              withdrawals.map((w) => (
-                <div
-                  key={w.id}
-                  className="px-6 py-4 flex items-center justify-between gap-4"
-                >
-                  <div>
-                    <p className="font-mono font-bold">{w.reference}</p>
-                    <p className="text-[#76726E] mt-0.5">
-                      {w.bankName} ({w.accountNumber}) •{" "}
-                      {new Date(w.createdAt).toLocaleString()}
-                    </p>
-                    {w.failureReason && (
-                      <p className="text-rose-600 mt-0.5">{w.failureReason}</p>
-                    )}
+              withdrawals.map((w) => {
+                const isSyncing = syncingWithdrawalId === w.id;
+                return (
+                  <div
+                    key={w.id}
+                    className="px-6 py-4 flex items-center justify-between gap-4"
+                  >
+                    <div>
+                      <p className="font-mono font-bold">{w.reference}</p>
+                      <p className="text-[#76726E] mt-0.5">
+                        {w.bankName} ({w.accountNumber}) •{" "}
+                        {new Date(w.createdAt).toLocaleString()}
+                      </p>
+                      {w.failureReason && (
+                        <p className="text-rose-600 mt-0.5">
+                          {w.failureReason}
+                        </p>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-3">
+                      {w.status === "PENDING" && onSyncWithdrawal && (
+                        <button
+                          type="button"
+                          disabled={isSyncing}
+                          onClick={() => onSyncWithdrawal(w.id)}
+                          className="px-2.5 py-1.5 bg-[#FAF9F6] border border-[#EAE8E4] hover:border-[#C4956A] text-[#151413] rounded-md text-[11px] font-bold uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                          title="Re-query Monnify transfer status"
+                        >
+                          <LuRefreshCw
+                            className={`w-3 h-3 text-[#C4956A] ${
+                              isSyncing ? "animate-spin" : ""
+                            }`}
+                          />
+                          {isSyncing ? "Syncing..." : "Sync Status"}
+                        </button>
+                      )}
+                      <div className="text-right">
+                        <p className="font-bold">
+                          ₦{Number(w.amount).toLocaleString()}
+                        </p>
+                        <span
+                          className={`text-[10px] font-bold uppercase ${
+                            w.status === "SUCCESS"
+                              ? "text-emerald-600"
+                              : w.status === "FAILED"
+                                ? "text-rose-600"
+                                : "text-amber-600"
+                          }`}
+                        >
+                          {w.status}
+                        </span>
+                      </div>
+                    </div>
                   </div>
-                  <div className="text-right">
-                    <p className="font-bold">
-                      ₦{Number(w.amount).toLocaleString()}
-                    </p>
-                    <span
-                      className={`text-[10px] font-bold uppercase ${
-                        w.status === "SUCCESS"
-                          ? "text-emerald-600"
-                          : w.status === "FAILED"
-                            ? "text-rose-600"
-                            : "text-amber-600"
-                      }`}
-                    >
-                      {w.status}
-                    </span>
-                  </div>
-                </div>
-              ))
+                );
+              })
             )}
           </div>
         )}

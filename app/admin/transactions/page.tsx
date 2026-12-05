@@ -39,6 +39,9 @@ function AdminPlatformTransactionsContent() {
   const [data, setData] = useState<PlatformTransactionsResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [fetching, setFetching] = useState(false);
+  const [syncingWithdrawalId, setSyncingWithdrawalId] = useState<string | null>(
+    null,
+  );
 
   const [tab, setTab] = useState<PlatformTransactionTab>("ALL");
   const [page, setPage] = useState(1);
@@ -146,6 +149,40 @@ function AdminPlatformTransactionsContent() {
       search: appliedSearch,
       vendorId: vendorFilter,
     });
+  };
+
+  const handleSyncWithdrawal = async (withdrawalId: string) => {
+    try {
+      setSyncingWithdrawalId(withdrawalId);
+      const updated = await vendorApi.syncVendorWithdrawalAdmin(withdrawalId);
+
+      if (updated.status === "SUCCESS") {
+        toast.success(
+          `Payout ${updated.reference} confirmed SUCCESS and settled.`,
+        );
+      } else if (updated.status === "FAILED") {
+        toast.warning(
+          `Payout ${updated.reference} FAILED — funds refunded to vendor withdrawable balance.`,
+        );
+      } else {
+        toast.info(`Payout ${updated.reference} is still PENDING on Monnify.`);
+      }
+
+      await loadTransactions({
+        page,
+        tab,
+        search: appliedSearch,
+        vendorId: vendorFilter,
+      });
+    } catch (err) {
+      toast.error(
+        err instanceof Error
+          ? err.message
+          : "Failed to sync withdrawal status with Monnify",
+      );
+    } finally {
+      setSyncingWithdrawalId(null);
+    }
   };
 
   const summary = data?.summary;
@@ -494,7 +531,7 @@ function AdminPlatformTransactionsContent() {
                   No transactions match your current filter.
                 </p>
               ) : tab === "WITHDRAWALS" ? (
-                <table className="w-full text-left border-collapse min-w-200">
+                <table className="w-full text-left border-collapse min-w-220">
                   <thead>
                     <tr className="bg-[#FAF9F6] border-b border-[#EAE8E4] text-[10px] font-bold uppercase tracking-[0.15em] text-[#76726E]">
                       <th className="py-3.5 px-4">REFERENCE</th>
@@ -502,16 +539,23 @@ function AdminPlatformTransactionsContent() {
                       <th className="py-3.5 px-4">DESTINATION BANK</th>
                       <th className="py-3.5 px-4">AMOUNT</th>
                       <th className="py-3.5 px-4">STATUS</th>
-                      <th className="py-3.5 px-4 text-right">DATE</th>
+                      <th className="py-3.5 px-4">DATE</th>
+                      <th className="py-3.5 px-4 text-right">ACTION</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#EAE8E4] text-xs">
                     {data.items.map((item) => {
                       if (item.type !== "WITHDRAWAL") return null;
+                      const isSyncing = syncingWithdrawalId === item.id;
                       return (
                         <tr key={item.id} className="hover:bg-[#FAF9F6]/60">
                           <td className="py-3.5 px-4 font-mono font-bold">
                             {item.reference}
+                            {item.failureReason && (
+                              <p className="font-sans font-normal text-[11px] text-rose-600 mt-0.5">
+                                {item.failureReason}
+                              </p>
+                            )}
                           </td>
                           <td className="py-3.5 px-4">
                             <Link
@@ -541,8 +585,30 @@ function AdminPlatformTransactionsContent() {
                               {item.status}
                             </span>
                           </td>
-                          <td className="py-3.5 px-4 text-right text-[#76726E]">
+                          <td className="py-3.5 px-4 text-[#76726E]">
                             {new Date(item.createdAt).toLocaleString()}
+                          </td>
+                          <td className="py-3.5 px-4 text-right">
+                            {item.status === "PENDING" ? (
+                              <button
+                                type="button"
+                                disabled={isSyncing}
+                                onClick={() => handleSyncWithdrawal(item.id)}
+                                className="px-2.5 py-1.5 bg-[#FAF9F6] border border-[#EAE8E4] hover:border-[#C4956A] text-[#151413] rounded-md text-[10px] font-bold uppercase tracking-wider inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                                title="Re-query Monnify transfer status"
+                              >
+                                <LuRefreshCw
+                                  className={`w-3 h-3 text-[#C4956A] ${
+                                    isSyncing ? "animate-spin" : ""
+                                  }`}
+                                />
+                                {isSyncing ? "Syncing..." : "Sync Status"}
+                              </button>
+                            ) : (
+                              <span className="text-[11px] text-[#A39E98]">
+                                —
+                              </span>
+                            )}
                           </td>
                         </tr>
                       );

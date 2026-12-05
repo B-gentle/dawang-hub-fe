@@ -53,7 +53,7 @@ const SiteHeader = ({
       "siteName" | "logoUrl" | "minFreeDeliveryFare" | "themeConfig"
     >
   >({
-    siteName: "Betime Technologies",
+    siteName: "Globex Mall",
     logoUrl: "",
     minFreeDeliveryFare: 150000,
   });
@@ -78,7 +78,7 @@ const SiteHeader = ({
       .then((config) => {
         if (isMountedFlag && config) {
           setFetchedConfig({
-            siteName: config.siteName || "Betime Technologies",
+            siteName: config.siteName || "Globex Mall",
             logoUrl: config.logoUrl || "",
             minFreeDeliveryFare: Number(config.minFreeDeliveryFare) || 150000,
             themeConfig: config.themeConfig,

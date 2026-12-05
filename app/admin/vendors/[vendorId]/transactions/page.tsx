@@ -31,6 +31,9 @@ function VendorTransactionsContent() {
   const [wallet, setWallet] = useState<VendorWalletResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [pageLoading, setPageLoading] = useState(false);
+  const [syncingWithdrawalId, setSyncingWithdrawalId] = useState<string | null>(
+    null,
+  );
   const [activeTab, setActiveTab] = useState<WalletLedgerTab>("pending");
 
   const [pages, setPages] = useState<Required<VendorWalletLedgerQuery>>({
@@ -89,6 +92,35 @@ function VendorTransactionsContent() {
     loadVendorWallet(updated, false);
   };
 
+  const handleSyncWithdrawal = async (withdrawalId: string) => {
+    try {
+      setSyncingWithdrawalId(withdrawalId);
+      const updated = await vendorApi.syncVendorWithdrawalAdmin(withdrawalId);
+
+      if (updated.status === "SUCCESS") {
+        toast.success(
+          `Payout ${updated.reference} confirmed SUCCESS and settled.`,
+        );
+      } else if (updated.status === "FAILED") {
+        toast.warning(
+          `Payout ${updated.reference} FAILED — funds refunded to vendor withdrawable balance.`,
+        );
+      } else {
+        toast.info(`Payout ${updated.reference} is still PENDING on Monnify.`);
+      }
+
+      await loadVendorWallet(pages, false);
+    } catch (err) {
+      toast.error(
+        err instanceof Error
+          ? err.message
+          : "Failed to sync withdrawal status with Monnify",
+      );
+    } finally {
+      setSyncingWithdrawalId(null);
+    }
+  };
+
   if (loading && !wallet) {
     return (
       <div className="py-24 flex flex-col items-center justify-center gap-2 text-xs text-[#76726E]">
@@ -129,8 +161,8 @@ function VendorTransactionsContent() {
             )}
           </div>
           <p className="text-sm text-[#76726E] mt-1">
-            Read-only admin audit of escrow funds, confirmed order releases, and
-            Monnify bank disbursements
+            Admin audit of escrow funds, confirmed order releases, and Monnify
+            bank disbursements
             {wallet?.vendor?.ownerEmail ? ` (${wallet.vendor.ownerEmail})` : ""}
             .
           </p>
@@ -268,6 +300,8 @@ function VendorTransactionsContent() {
         withdrawals={wallet?.withdrawals || []}
         pagination={wallet?.pagination}
         onPageChange={handlePageChange}
+        onSyncWithdrawal={handleSyncWithdrawal}
+        syncingWithdrawalId={syncingWithdrawalId}
         loading={pageLoading}
       />
     </div>
