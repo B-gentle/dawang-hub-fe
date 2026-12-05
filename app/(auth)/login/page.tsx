@@ -3,15 +3,16 @@
 import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
-import { FiEye, FiEyeOff } from "react-icons/fi";
+import { FiEye, FiEyeOff, FiMail, FiArrowRight } from "react-icons/fi";
+import { toast } from "sonner";
 import { authApi } from "@/lib/api/auth-api";
+import { ApiRequestError } from "@/lib/api/fetcher";
 import { vendorApi } from "@/lib/api/vendor-api";
 import { getSafeRedirect, withRedirect } from "@/lib/utils/redirect";
 
 function LoginForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  // Where the visitor was trying to go (e.g. /vendor/setup). Empty if none.
   const redirectTo = getSafeRedirect(searchParams.get("redirect"), "");
 
   const [email, setEmail] = useState("");
@@ -19,11 +20,37 @@ function LoginForm() {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [unverifiedEmail, setUnverifiedEmail] = useState<string | null>(null);
+  const [resendingCode, setResendingCode] = useState(false);
+
+  const handleGoToVerify = async () => {
+    const targetEmail = (unverifiedEmail || email).trim().toLowerCase();
+    if (!targetEmail) return;
+
+    try {
+      setResendingCode(true);
+      await authApi.resendVerification({
+        email: targetEmail,
+        ...(redirectTo ? { redirect: redirectTo } : {}),
+      });
+      toast.success("Verification code sent! Check your inbox.");
+    } catch {
+      // Even if on 60s cooldown, still navigate them to /verify-email to enter their existing code
+    } finally {
+      setResendingCode(false);
+      const params = new URLSearchParams({ email: targetEmail });
+      if (redirectTo) {
+        params.set("redirect", redirectTo);
+      }
+      router.push(`/verify-email?${params.toString()}`);
+    }
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
     setError(null);
+    setUnverifiedEmail(null);
 
     try {
       const response = await authApi.login({ email, password });
@@ -63,11 +90,20 @@ function LoginForm() {
       }
       router.refresh();
     } catch (err: unknown) {
-      const message =
-        err instanceof Error
-          ? err.message
-          : "Invalid credentials. Please try again.";
-      setError(message);
+      const apiErr = err as ApiRequestError;
+      if (apiErr?.code === "EMAIL_NOT_VERIFIED") {
+        setUnverifiedEmail(apiErr.email || email.trim().toLowerCase());
+        setError(
+          apiErr.message ||
+            "Your email address has not been verified yet. Please verify your email to continue.",
+        );
+      } else {
+        const message =
+          err instanceof Error
+            ? err.message
+            : "Invalid credentials. Please try again.";
+        setError(message);
+      }
     } finally {
       setLoading(false);
     }
@@ -85,10 +121,32 @@ function LoginForm() {
           </p>
         </div>
 
-        {error && (
-          <div className="mb-4 p-3 bg-rose-50 border border-rose-200 text-rose-700 text-xs rounded-md">
-            {error}
+        {unverifiedEmail ? (
+          <div className="mb-5 p-4 bg-amber-50 border border-amber-200 text-amber-950 text-xs rounded-md flex flex-col gap-3">
+            <div className="flex items-start gap-2">
+              <FiMail className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+              <div>
+                <p className="font-bold">Email Verification Required</p>
+                <p className="mt-1 text-amber-900">{error}</p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              disabled={resendingCode}
+              onClick={handleGoToVerify}
+              className="w-full py-2.5 px-3 bg-[#151413] text-white text-[11px] font-bold uppercase tracking-wider rounded-md hover:bg-[#2A2725] transition-colors flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+            >
+              {resendingCode ? "Sending Code..." : "Verify Email Now"}
+              <FiArrowRight className="w-3.5 h-3.5 text-[#C4956A]" />
+            </button>
           </div>
+        ) : (
+          error && (
+            <div className="mb-4 p-3 bg-rose-50 border border-rose-200 text-rose-700 text-xs rounded-md">
+              {error}
+            </div>
+          )
         )}
 
         <form onSubmit={handleSubmit} className="flex flex-col gap-4 text-xs">
@@ -166,7 +224,6 @@ function LoginForm() {
 }
 
 export default function LoginPage() {
-  // useSearchParams requires a Suspense boundary for production builds
   return (
     <Suspense fallback={null}>
       <LoginForm />

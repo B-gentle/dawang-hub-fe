@@ -4,6 +4,12 @@ export const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL!;
 export const TOKEN_COOKIE_NAME =
   process.env.NEXT_PUBLIC_AUTH_TOKEN_COOKIE_NAME!;
 
+export interface ApiRequestError extends Error {
+  status?: number;
+  code?: string;
+  email?: string;
+}
+
 export const getAuthToken = () => {
   return Cookies.get(TOKEN_COOKIE_NAME) || null;
 };
@@ -28,7 +34,7 @@ export async function fetcher<T>(
   });
 
   if (!res.ok) {
-    const error = await res
+    const errorBody = await res
       .json()
       .catch(() => ({ message: "An unexpected error occurred" }));
 
@@ -40,19 +46,31 @@ export async function fetcher<T>(
         typeof window !== "undefined" &&
         window.location.pathname.startsWith("/admin")
       ) {
-        window.location.href = `/login?redirect=${encodeURIComponent(
-          window.location.pathname,
-        )}`;
+        window.location.assign(
+          `/login?redirect=${encodeURIComponent(window.location.pathname)}`,
+        );
       }
 
-      throw new Error("Session expired or unauthorized. Please log in again.");
+      const authErr = new Error(
+        Array.isArray(errorBody.message)
+          ? errorBody.message.join(", ")
+          : errorBody.message ||
+              "Session expired or unauthorized. Please log in again.",
+      ) as ApiRequestError;
+      authErr.status = 401;
+      throw authErr;
     }
 
-    throw new Error(
-      Array.isArray(error.message)
-        ? error.message.join(", ")
-        : error.message || `Request failed with status ${res.status}`,
-    );
+    const message = Array.isArray(errorBody.message)
+      ? errorBody.message.join(", ")
+      : errorBody.message || `Request failed with status ${res.status}`;
+
+    const apiError = new Error(message) as ApiRequestError;
+    apiError.status = res.status;
+    if (typeof errorBody.code === "string") apiError.code = errorBody.code;
+    if (typeof errorBody.email === "string") apiError.email = errorBody.email;
+
+    throw apiError;
   }
 
   if (res.status === 204) {

@@ -2,7 +2,7 @@
 
 import { Suspense, useState } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   FiUser,
   FiMail,
@@ -18,9 +18,9 @@ import { authApi, RegisterInput } from "@/lib/api/auth-api";
 import { getSafeRedirect, withRedirect } from "@/lib/utils/redirect";
 
 function RegisterForm() {
+  const router = useRouter();
   const searchParams = useSearchParams();
   const requestedRedirect = getSafeRedirect(searchParams.get("redirect"), "");
-  const redirect = requestedRedirect || "/account";
   const isVendorSignup = requestedRedirect.startsWith("/vendor");
 
   const [formData, setFormData] = useState<RegisterInput>({
@@ -59,21 +59,27 @@ function RegisterForm() {
 
     try {
       setLoading(true);
-      await authApi.register(formData);
+      const res = await authApi.register({
+        ...formData,
+        ...(requestedRedirect ? { redirect: requestedRedirect } : {}),
+      });
 
       setLoading(false);
       setRedirecting(true);
 
       toast.success(
-        isVendorSignup
-          ? "Account created! Redirecting to store setup..."
-          : "Account created! Redirecting to your account...",
+        res.message ||
+          "Verification code sent! Please check your email to verify your account.",
       );
 
-      // Full navigation ensures proxy.ts receives the newly set auth cookie immediately
-      window.setTimeout(() => {
-        window.location.assign(redirect);
-      }, 300);
+      const verifyParams = new URLSearchParams({
+        email: res.email || formData.email.trim().toLowerCase(),
+      });
+      if (requestedRedirect) {
+        verifyParams.set("redirect", requestedRedirect);
+      }
+
+      router.push(`/verify-email?${verifyParams.toString()}`);
     } catch (err: unknown) {
       console.error("Registration error:", err);
       const errorMessage =
@@ -95,12 +101,10 @@ function RegisterForm() {
           <div className="absolute inset-0 z-10 bg-[#FAF9F6]/90 backdrop-blur-[1px] flex flex-col items-center justify-center gap-3 p-6 text-center">
             <FiLoader className="w-7 h-7 animate-spin text-[#C4956A]" />
             <p className="font-heading text-base font-bold uppercase tracking-wide text-[#151413]">
-              {isVendorSignup
-                ? "Opening Vendor Store Setup..."
-                : "Taking You to Your Account..."}
+              Sending Verification Code...
             </p>
             <p className="text-xs text-[#76726E]">
-              Please wait a moment while we prepare your workspace.
+              Taking you to verify your email address.
             </p>
           </div>
         )}
@@ -114,7 +118,7 @@ function RegisterForm() {
           </h1>
           <p className="text-xs text-[#76726E]">
             {isVendorSignup
-              ? "Create your account first, then you'll set up your vendor store."
+              ? "Create and verify your account first, then you'll set up your vendor store."
               : "Join us for express checkout, order tracking, and exclusive updates."}
           </p>
         </div>
@@ -247,7 +251,8 @@ function RegisterForm() {
           <div className="flex items-center gap-2 text-[10px] text-[#76726E]">
             <FiShield className="w-3.5 h-3.5 text-[#C4956A] shrink-0" />
             <span>
-              Your personal data is protected under encryption guidelines.
+              We&apos;ll send a 6-digit verification code and confirmation link
+              to your email.
             </span>
           </div>
 
@@ -259,9 +264,7 @@ function RegisterForm() {
             {redirecting ? (
               <>
                 <FiLoader className="w-4 h-4 animate-spin" />
-                {isVendorSignup
-                  ? "Redirecting to Store Setup..."
-                  : "Redirecting..."}
+                Opening Verification...
               </>
             ) : loading ? (
               <>
@@ -270,7 +273,8 @@ function RegisterForm() {
               </>
             ) : (
               <>
-                Register Now <FiArrowRight className="w-4 h-4" />
+                Continue to Email Verification{" "}
+                <FiArrowRight className="w-4 h-4" />
               </>
             )}
           </button>

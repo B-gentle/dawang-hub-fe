@@ -10,6 +10,7 @@ export interface UserProfile {
   lastName: string;
   role?: UserRole;
   isActive?: boolean;
+  isEmailVerified?: boolean;
   phoneNumber?: string;
   streetAddress?: string;
   city?: string;
@@ -21,11 +22,25 @@ export interface RegisterInput {
   password: string;
   firstName: string;
   lastName: string;
+  redirect?: string;
+}
+
+export interface RegisterResponse {
+  requiresVerification: boolean;
+  email: string;
+  message: string;
 }
 
 export interface AuthResponse {
   user: UserProfile;
   accessToken: string;
+  message?: string;
+}
+
+export interface VerifyEmailInput {
+  email?: string;
+  code?: string;
+  token?: string;
 }
 
 function getCookieDomain(): string | undefined {
@@ -66,7 +81,14 @@ export const authApi = {
   },
 
   register: async (data: RegisterInput) => {
-    const response = await fetcher<AuthResponse>("/auth/register", {
+    return fetcher<RegisterResponse>("/auth/register", {
+      method: "POST",
+      body: JSON.stringify(data),
+    });
+  },
+
+  verifyEmail: async (data: VerifyEmailInput) => {
+    const response = await fetcher<AuthResponse>("/auth/verify-email", {
       method: "POST",
       body: JSON.stringify(data),
     });
@@ -74,6 +96,12 @@ export const authApi = {
     setAuthCookie(response.accessToken);
     return response;
   },
+
+  resendVerification: (payload: { email: string; redirect?: string }) =>
+    fetcher<{ message: string }>("/auth/resend-verification", {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
 
   forgotPassword: (email: string) =>
     fetcher<{ message: string }>("/auth/forgot-password", {
