@@ -115,9 +115,9 @@ const SiteHeader = ({
 
   const navLinks: NavCategoryItem[] = [
     { label: "Shop", href: "/shop" },
+    ...(!vendorId ? [{ label: "Sell", href: vendorCtaHref }] : []),
     { label: "Wishlist", href: "/wishlist" },
     ...resolvedCategories,
-    ...(!vendorId ? [{ label: "Sell", href: vendorCtaHref }] : []),
   ];
 
   // Split site name into primary title and subtitle
@@ -317,17 +317,6 @@ const SiteHeader = ({
                   <span>Shop</span>
                 </Link>
 
-                {resolvedCategories.map((cat) => (
-                  <Link
-                    key={cat.href}
-                    href={cat.href}
-                    onClick={() => setIsMobileMenuOpen(false)}
-                    className="py-2 transition-colors border-b border-[#FAF9F6] flex items-center justify-between"
-                  >
-                    <span>{cat.label}</span>
-                  </Link>
-                ))}
-
                 {!vendorId && (
                   <Link
                     href={vendorCtaHref}
@@ -359,6 +348,17 @@ const SiteHeader = ({
                     </span>
                   )}
                 </Link>
+
+                {resolvedCategories.map((cat) => (
+                  <Link
+                    key={cat.href}
+                    href={cat.href}
+                    onClick={() => setIsMobileMenuOpen(false)}
+                    className="py-2 transition-colors border-b border-[#FAF9F6] flex items-center justify-between"
+                  >
+                    <span>{cat.label}</span>
+                  </Link>
+                ))}
 
                 <Link
                   href={userHref}

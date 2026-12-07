@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Logo Loader</title>
+<style>
+:root{--ink:#111;--accent:#6b4423;--bg:#fff;--muted:#777;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--ink:#f2f2f2;--accent:#c08a55;--bg:#141414;--muted:#999}}
+:root[data-theme="dark"]{--ink:#f2f2f2;--accent:#c08a55;--bg:#141414;--muted:#999}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.25rem}
+.loader{width:min(220px,55vw);height:auto;overflow:visible}
+.loader .p{fill:none;stroke:var(--ink);stroke-width:9;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1;stroke-dashoffset:1;animation:draw 2.8s ease-in-out infinite}
+.loader .a{stroke:var(--accent)}
+.loader .d{animation-delay:0s}
+.loader .c{animation-delay:.25s}
+.loader .b{animation-delay:.5s}
+.loader .x{animation-delay:.75s}
+.loader .w{fill:none;stroke:var(--accent);stroke-width:9;stroke-linecap:round;stroke-dasharray:44 14;transform-box:fill-box;transform-origin:center;animation:spin .9s linear infinite}
+.cart{animation:bob 1.4s ease-in-out infinite}
+@keyframes draw{0%{stroke-dashoffset:1}35%,75%{stroke-dashoffset:0}100%{stroke-dashoffset:-1}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes bob{50%{transform:translateY(-3px)}}
+.label{font-size:.8rem;letter-spacing:.25em;text-transform:uppercase;color:var(--muted)}
+.label span{animation:blink 1.4s infinite}
+.label span:nth-child(2){animation-delay:.2s}.label span:nth-child(3){animation-delay:.4s}
+@keyframes blink{0%,100%{opacity:.2}50%{opacity:1}}
+@media (prefers-reduced-motion:reduce){.loader .p{animation:none;stroke-dashoffset:0}.loader .w,.cart,.label span{animation:none}}
+</style>
+</head>
+<body>
+<svg class="loader" viewBox="205 60 280 245" role="img" aria-label="Loading">
+  <g class="cart">
+    <!-- D shape -->
+    <path class="p d" pathLength="1" d="M300 145V80H345Q465 85 465 175Q465 275 345 285H330"/>
+    <!-- cart handle, side and base -->
+    <path class="p c" pathLength="1" d="M218 87L248 91L288 222Q290 237 305 237H405"/>
+    <!-- basket -->
+    <path class="p b" pathLength="1" d="M277 148H345M322 148L338 232M277 148L303 225M345 205L410 198"/>
+    <!-- accent basket piece -->
+    <path class="p a x" pathLength="1" d="M362 150L425 146L408 180"/>
+  </g>
+  <!-- spinning wheel -->
+  <circle class="w" cx="310" cy="268" r="11"/>
+</svg>
+<div class="label">Loading<span>.</span><span>.</span><span>.</span></div>
+</body>
+</html>
