@@ -8,7 +8,6 @@ import {
   LuRefreshCw,
   LuCheck,
   LuImage,
-  LuCreditCard,
   LuMapPin,
   LuClock,
   LuPhone,
@@ -50,7 +49,6 @@ export default function AdminSettingsPage() {
     heroVideoId: "",
     minFreeDeliveryFare: 250000,
     defaultFlatShippingFee: 5000,
-    paymentEnv: "test",
     vendorPlans: [],
     shippingAndReturnPolicy: "",
   });
@@ -72,7 +70,6 @@ export default function AdminSettingsPage() {
           heroVideoId: data.heroVideoId || "",
           minFreeDeliveryFare: Number(data.minFreeDeliveryFare) || 0,
           defaultFlatShippingFee: Number(data.defaultFlatShippingFee) || 5000,
-          paymentEnv: data.paymentEnv || "test",
           vendorPlans: data.vendorPlans || [],
           termsAndConditions: data.termsAndConditions || DEFAULT_TERMS_HTML,
           privacyPolicy: data.privacyPolicy || DEFAULT_PRIVACY_HTML,
@@ -137,7 +134,6 @@ export default function AdminSettingsPage() {
         minFreeDeliveryFare: Number(sysConfig.minFreeDeliveryFare) || 0,
         defaultFlatShippingFee:
           Number(sysConfig.defaultFlatShippingFee) || 5000,
-        paymentEnv: sysConfig.paymentEnv || "test",
         vendorPlans: sysConfig.vendorPlans,
         termsAndConditions: sysConfig.termsAndConditions,
         privacyPolicy: sysConfig.privacyPolicy,
@@ -157,7 +153,6 @@ export default function AdminSettingsPage() {
         heroVideoId: updated.heroVideoId || "",
         minFreeDeliveryFare: Number(updated.minFreeDeliveryFare) || 0,
         defaultFlatShippingFee: Number(updated.defaultFlatShippingFee) || 5000,
-        paymentEnv: updated.paymentEnv || "test",
         vendorPlans: updated.vendorPlans || [],
         shippingAndReturnPolicy:
           updated.shippingAndReturnPolicy ?? prev.shippingAndReturnPolicy ?? "",
@@ -257,7 +252,7 @@ export default function AdminSettingsPage() {
           </h1>
           <p className="text-sm text-[#76726E] mt-1">
             Manage site branding, vendor subscription plans, hero banner media,
-            delivery policies, and payment options.
+            and delivery policies.
           </p>
         </div>
 
@@ -317,7 +312,8 @@ export default function AdminSettingsPage() {
                   : "bg-white text-[#76726E] hover:text-[#151413] hover:bg-[#FAF9F6] border border-[#EAE8E4]"
               }`}
             >
-              <LuTruck className="w-4 h-4 text-[#C4956A]" /> Delivery & Payment
+              <LuTruck className="w-4 h-4 text-[#C4956A]" /> Delivery &amp;
+              Shipping
             </button>
 
             <button
@@ -502,16 +498,16 @@ export default function AdminSettingsPage() {
                 />
               )}
 
-              {/* TAB 3: SHIPPING & PAYMENT */}
+              {/* TAB 3: SHIPPING & DELIVERY */}
               {activeTab === "shipping" && (
                 <div className="flex flex-col gap-5">
                   <div className="pb-3 border-b border-[#EAE8E4]">
                     <h2 className="font-heading text-base font-bold uppercase tracking-wider text-[#151413]">
-                      Delivery & Payment Environment
+                      Delivery &amp; Shipping Policies
                     </h2>
                     <p className="text-[#76726E] text-xs mt-0.5">
-                      Set logistics parameters, default shipping &amp; return
-                      policy, and active payment gateway mode.
+                      Set logistics parameters and the default platform shipping
+                      &amp; return policy.
                     </p>
                   </div>
 
@@ -537,46 +533,26 @@ export default function AdminSettingsPage() {
 
                     <div className="flex flex-col gap-1.5">
                       <label className="font-bold uppercase tracking-wider text-[#76726E] flex items-center gap-1">
-                        <LuCreditCard className="w-3.5 h-3.5 text-[#C4956A]" />{" "}
-                        Payment Environment
+                        <LuTruck className="w-3.5 h-3.5 text-[#C4956A]" />{" "}
+                        Default Vendor Flat-Rate Shipping (₦)
                       </label>
-                      <select
-                        value={sysConfig.paymentEnv || "test"}
+                      <input
+                        type="number"
+                        min="0"
+                        value={sysConfig.defaultFlatShippingFee ?? 5000}
                         onChange={(e) =>
                           setSysConfig((prev) => ({
                             ...prev,
-                            paymentEnv: e.target.value,
+                            defaultFlatShippingFee: Number(e.target.value),
                           }))
                         }
-                        className="w-full px-3.5 py-2.5 bg-[#FAF9F6] border border-[#EAE8E4] rounded-md font-bold cursor-pointer focus:outline-hidden focus:border-[#C4956A]"
-                      >
-                        <option value="test">Test / Sandbox Mode</option>
-                        <option value="live">Live Production Mode</option>
-                      </select>
+                        className="w-full px-3.5 py-2.5 bg-[#FAF9F6] border border-[#EAE8E4] rounded-md font-bold focus:outline-hidden focus:border-[#C4956A]"
+                      />
+                      <span className="text-[11px] text-[#76726E]">
+                        Applied across all 36 states + FCT when a vendor has not
+                        configured custom state shipping rates.
+                      </span>
                     </div>
-                  </div>
-
-                  <div className="flex flex-col gap-1.5">
-                    <label className="font-bold uppercase tracking-wider text-[#76726E] flex items-center gap-1">
-                      <LuTruck className="w-3.5 h-3.5 text-[#C4956A]" /> Default
-                      Vendor Flat-Rate Shipping (₦)
-                    </label>
-                    <input
-                      type="number"
-                      min="0"
-                      value={sysConfig.defaultFlatShippingFee ?? 5000}
-                      onChange={(e) =>
-                        setSysConfig((prev) => ({
-                          ...prev,
-                          defaultFlatShippingFee: Number(e.target.value),
-                        }))
-                      }
-                      className="w-full px-3.5 py-2.5 bg-[#FAF9F6] border border-[#EAE8E4] rounded-md font-bold focus:outline-hidden focus:border-[#C4956A]"
-                    />
-                    <span className="text-[11px] text-[#76726E]">
-                      Applied across all 36 states + FCT when a vendor has not
-                      configured custom state shipping rates.
-                    </span>
                   </div>
 
                   {/* Shared Rich-Text Shipping & Return Policy */}
