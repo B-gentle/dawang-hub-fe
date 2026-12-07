@@ -24,7 +24,6 @@ const DEFAULT_HERO_CONFIG: Partial<SystemConfig> = {
   heroImages: [],
   heroVideoId: "t1Nbqpse8kc",
   minFreeDeliveryFare: 150000,
-  paymentEnv: "test",
 };
 
 export default function Hero({
