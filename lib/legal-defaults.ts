@@ -13,7 +13,7 @@ export const DEFAULT_TERMS_HTML = `
 <ol>
   <li><strong>Accurate Listings:</strong> Vendors must provide truthful descriptions, clear imagery, accurate stock counts, and valid 36-state shipping rates.</li>
   <li><strong>Platform Commission:</strong> A transparent 2% platform service fee is applied to storefront listings to cover escrow protection, payment processing, and infrastructure.</li>
-  <li><strong>Prohibited Items:</strong> Counterfeit goods, illegal substances, weapons, and restricted items are strictly prohibited and will result in immediate storefront suspension.</li>
+  <li><strong>Prohibited Items &amp; Automatic Store Suspension:</strong> The listing, sale, or distribution of pharmaceutical products (including prescription drugs, over-the-counter medications, and regulated medical consumables), sex toys or adult novelty items, weapons (including firearms, ammunition, knives, and self-defense weapons), counterfeit goods, illegal substances, or any harmful, hazardous, or restricted products is strictly prohibited. Any storefront found listing or selling such items will be <strong>automatically suspended without prior notice</strong>, and any pending payouts may be withheld pending compliance review.</li>
   <li><strong>Payout Settlement:</strong> Verified vendors may withdraw cleared balances directly to their validated Nigerian bank account.</li>
 </ol>
 
