@@ -43,6 +43,7 @@ interface CartContextType {
   totalItems: number;
   syncing: boolean;
   isMounted: boolean;
+  ownVendorId: string | null;
 }
 
 const CART_STORAGE_KEY = "dawang_cart";
@@ -69,6 +70,7 @@ export const CartProvider = ({ children }: { children: React.ReactNode }) => {
   const [syncing, setSyncing] = useState(false);
   const [isMounted, setIsMounted] = useState(false);
   const [hasHydrated, setHasHydrated] = useState(false);
+  const [ownVendorId, setOwnVendorId] = useState<string | null>(null);
 
   useEffect(() => {
     try {
@@ -97,10 +99,27 @@ export const CartProvider = ({ children }: { children: React.ReactNode }) => {
 
   const syncCartWithServer = useCallback(async (localItems: CartItem[]) => {
     const token = Cookies.get(TOKEN_COOKIE_NAME);
-    if (!token) return;
+    if (!token) {
+      setOwnVendorId(null);
+      return;
+    }
 
     try {
       setSyncing(true);
+
+      let resolvedVendorId: string | null = null;
+      try {
+        const me = (await apiClient.getMe()) as {
+          vendor?: { id?: string } | null;
+        } | null;
+        resolvedVendorId = me?.vendor?.id ?? null;
+        setOwnVendorId(resolvedVendorId);
+      } catch {
+        // Ignore profile lookup errors here
+      }
+
+      const isOwnProduct = (prod?: Product) =>
+        Boolean(resolvedVendorId && prod?.vendorId === resolvedVendorId);
 
       let remoteItems: CartApiItem[] = [];
       let fetchSucceeded = false;
@@ -118,6 +137,7 @@ export const CartProvider = ({ children }: { children: React.ReactNode }) => {
           errObj?.status === 401
         ) {
           Cookies.remove(TOKEN_COOKIE_NAME);
+          setOwnVendorId(null);
           return;
         }
       }
@@ -139,8 +159,14 @@ export const CartProvider = ({ children }: { children: React.ReactNode }) => {
         }
 
         const pushedItems: CartItem[] = [];
+        let skippedOwnCount = 0;
+
         for (const guestItem of localItems) {
           if (!isValidCartItem(guestItem)) continue;
+          if (isOwnProduct(guestItem.product)) {
+            skippedOwnCount++;
+            continue;
+          }
           try {
             const created = await apiClient.addToCart(
               guestItem.product.id,
@@ -156,6 +182,11 @@ export const CartProvider = ({ children }: { children: React.ReactNode }) => {
             pushedItems.push(guestItem);
           }
         }
+
+        if (skippedOwnCount > 0) {
+          toast.info("Removed items from your own store from your bag.");
+        }
+
         setCart(pushedItems);
         localStorage.setItem(CART_SYNCED_FLAG_KEY, "true");
         return;
@@ -166,6 +197,13 @@ export const CartProvider = ({ children }: { children: React.ReactNode }) => {
       for (const remote of remoteItems) {
         const prodId = remote.product?.id || remote.productId;
         if (!prodId) continue;
+
+        if (isOwnProduct(remote.product)) {
+          if (remote.id) {
+            apiClient.removeCartItem(remote.id).catch(() => {});
+          }
+          continue;
+        }
 
         if (
           remote.product &&
@@ -188,6 +226,7 @@ export const CartProvider = ({ children }: { children: React.ReactNode }) => {
       if (!wasPreviouslySynced) {
         for (const local of localItems) {
           if (!isValidCartItem(local) || local.id) continue;
+          if (isOwnProduct(local.product)) continue;
           if (!mergedMap.has(local.product.id)) {
             try {
               const created = await apiClient.addToCart(
@@ -257,6 +296,11 @@ export const CartProvider = ({ children }: { children: React.ReactNode }) => {
     selectedColor?: string,
   ) => {
     if (!product || !product.id) return;
+
+    if (ownVendorId && product.vendorId === ownVendorId) {
+      toast.error("You cannot purchase products from your own store.");
+      return;
+    }
 
     let isExisting = false;
     let existingCartItemId: string | undefined;
@@ -435,6 +479,7 @@ export const CartProvider = ({ children }: { children: React.ReactNode }) => {
         totalItems,
         syncing,
         isMounted,
+        ownVendorId,
       }}
     >
       {children}

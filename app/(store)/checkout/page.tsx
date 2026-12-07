@@ -34,7 +34,7 @@ const TOKEN_COOKIE_NAME =
 
 export default function CheckoutPage() {
   const router = useRouter();
-  const { cart, isMounted, clearCart } = useCart();
+  const { cart, isMounted, clearCart, removeFromCart, ownVendorId } = useCart();
   const [isProcessing, setIsProcessing] = useState(false);
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
@@ -54,6 +54,21 @@ export default function CheckoutPage() {
     (!isMultiVendor && !vendorGroups[0]?.vendorId
       ? subdomainVendorId
       : undefined);
+
+  const resolvedOwnVendorId =
+    (userProfile as (UserProfile & { vendor?: { id?: string } }) | null)?.vendor
+      ?.id ||
+    ownVendorId ||
+    null;
+
+  const ownStoreItems = useMemo(() => {
+    if (!resolvedOwnVendorId) return [];
+    return cart.filter(
+      (item) =>
+        (item.product.vendorId || effectiveSingleVendorId) ===
+        resolvedOwnVendorId,
+    );
+  }, [cart, resolvedOwnVendorId, effectiveSingleVendorId]);
 
   const [availableStates, setAvailableStates] = useState<
     Array<{ state: string; fee: number }>
@@ -350,6 +365,13 @@ export default function CheckoutPage() {
       return;
     }
 
+    if (ownStoreItems.length > 0) {
+      toast.error(
+        "You cannot purchase products from your own store. Please remove your store's items first.",
+      );
+      return;
+    }
+
     if (shippingData.state && shippingData.state !== selectedState) {
       setSelectedState(shippingData.state);
     }
@@ -483,6 +505,30 @@ export default function CheckoutPage() {
       </div>
 
       <div className="max-w-7xl mx-auto px-4 sm:px-8 py-8 sm:py-12">
+        {ownStoreItems.length > 0 && (
+          <div className="mb-6 p-4 rounded-lg bg-amber-50 border border-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-amber-900">
+            <div className="flex items-center gap-3">
+              <FiAlertTriangle className="w-5 h-5 text-amber-600 shrink-0" />
+              <span>
+                <strong>Self-Purchase Not Allowed:</strong> Your bag contains{" "}
+                {ownStoreItems.length} item(s) from your own store. Remove them
+                to continue checkout.
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                for (const item of ownStoreItems) {
+                  removeFromCart(item.product.id);
+                }
+              }}
+              className="px-3 py-1.5 bg-amber-900 text-white font-bold uppercase tracking-wider rounded-md hover:bg-amber-950 transition-colors shrink-0 cursor-pointer"
+            >
+              Remove My Store Items
+            </button>
+          </div>
+        )}
+
         {unsupportedStores.length > 0 && (
           <div className="mb-6 p-4 rounded-lg bg-rose-50 border border-rose-200 flex items-center gap-3 text-xs text-rose-800">
             <FiAlertTriangle className="w-5 h-5 text-rose-600 shrink-0" />
