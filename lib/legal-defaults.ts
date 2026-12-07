@@ -17,8 +17,14 @@ export const DEFAULT_TERMS_HTML = `
   <li><strong>Payout Settlement:</strong> Verified vendors may withdraw cleared balances directly to their validated Nigerian bank account.</li>
 </ol>
 
-<h2>4. Returns, Refunds &amp; Disputes</h2>
-<p>Customers may request a return or dispute an order within 24 hours of delivery if the item received is damaged, defective, or materially different from the product listing. Platform administrators reserve the right to mediate disputes and issue refunds from held escrow balances where warranted.</p>
+<h2>4. Returns, Refunds &amp; Dispute Resolution Evidence</h2>
+<p>Customers may request a return or dispute an order within 24 hours of delivery if the item received is damaged, defective, incomplete, or materially different from the product listing. Platform administrators reserve the right to mediate disputes and issue refunds or release funds from held escrow balances where warranted.</p>
+<p>To ensure fair and verifiable adjudication of disputes, both vendors and customers are strongly advised to capture unedited video evidence as follows:</p>
+<ol>
+  <li><strong>Vendor Packaging Video:</strong> Vendors are advised to record a clear video showing the item's working condition, serial or identifying details, protective packaging, and sealed parcel prior to courier handover.</li>
+  <li><strong>Customer Unboxing Video:</strong> Customers are advised to record a clear video starting <em>before</em> opening or breaking the outer courier seal/tamper tape, showing the intact package label, full unboxing, and immediate inspection of the item.</li>
+  <li><strong>Continuous, Unedited Recording Requirement:</strong> Any video submitted for dispute resolution <strong>must be a single, continuous, full-length recording</strong>. Spliced, trimmed, paused, or edited ("cut-and-join") videos compromise evidentiary integrity and may be rejected during administrative review.</li>
+</ol>
 
 <h2>5. Limitation of Liability</h2>
 <p>Globexmall operates as a multi-vendor marketplace infrastructure provider. While we verify vendor settlement accounts and enforce escrow safeguards, each independent vendor is solely responsible for the quality, legality, and fulfillment of the products listed on their storefront.</p>
@@ -57,6 +63,10 @@ export const DEFAULT_PRIVACY_HTML = `
 <h2>4. Data Sharing &amp; Third-Party Processors</h2>
 <p>We only share necessary order details with the specific vendor fulfilling your purchase and with trusted, regulated infrastructure providers (such as our licensed payment partners Paystack and Monnify, identity verification partners, and cloud hosting providers) strictly to deliver platform services. We do not sell your personal information to third parties.</p>
 
-<h2>5. Your Rights &amp; Contact</h2>
-<p>You may access, update, or request deletion of your personal profile information from your Account dashboard or by reaching out via our official support channels listed on the platform.</p>
+<h2>5. Account Deletion, Financial Record Retention &amp; Your Rights</h2>
+<p>You may access, update, or request permanent deletion of your account from your dashboard or by contacting our official support channels. When an account is deleted:</p>
+<ol>
+  <li><strong>Profile &amp; Storefront Erasure:</strong> Your active user profile, login credentials, saved delivery addresses, unused store credit coupons, and storefront listings/media are permanently deleted.</li>
+  <li><strong>Retention of Financial &amp; Transaction Records:</strong> In accordance with statutory accounting, tax, anti-fraud, and financial audit obligations permitted under the NDPA, historical transaction records—including completed or paid orders, order fulfillment snapshots, escrow ledgers, and vendor payout/withdrawal records—are <strong>not deleted</strong> upon account closure. Instead, they are detached from your active user profile and preserved strictly for financial reconciliation, legal compliance, and audit purposes.</li>
+</ol>
 `;

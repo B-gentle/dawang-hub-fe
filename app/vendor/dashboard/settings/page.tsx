@@ -582,6 +582,11 @@ export default function VendorStorefrontSettingsPage() {
                       from the system and cannot be recovered.
                     </li>
                     <li>
+                      Historical order, escrow, and payout transaction records
+                      are retained in detached form for financial audit
+                      compliance.
+                    </li>
+                    <li>
                       All active or disputed orders must be completed, and any
                       escrow or withdrawable wallet funds must be settled first.
                     </li>
@@ -1047,14 +1052,20 @@ export default function VendorStorefrontSettingsPage() {
         onClose={() => setIsDeleteModalOpen(false)}
         onConfirm={handleDeleteVendorAccount}
         description={
-          <p>
-            This will permanently delete{" "}
-            <strong className="text-[#151413]">
-              {vendor?.storeName || "your storefront"}
-            </strong>
-            , all product listings, uploaded images, KYC records, and your user
-            login from GlobexMall.
-          </p>
+          <div className="flex flex-col gap-2">
+            <p>
+              This will permanently delete{" "}
+              <strong className="text-[#151413]">
+                {vendor?.storeName || "your storefront"}
+              </strong>
+              , all product listings, uploaded images, KYC records, and your
+              user login from GlobexMall.
+            </p>
+            <p className="text-[11px] text-[#76726E]">
+              Note: Historical order and payout transaction records are retained
+              for financial audit compliance.
+            </p>
+          </div>
         }
       />
     </div>

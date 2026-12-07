@@ -101,6 +101,12 @@ export default function OrderDisputeModal({
             />
           </div>
 
+          <p className="text-[11px] text-[#76726E] bg-[#FAF9F6] border border-[#EAE8E4] rounded-md px-3 py-2 leading-relaxed">
+            <strong className="text-[#151413]">Evidence Tip:</strong> A single,
+            continuous, unedited unboxing video (no cut-and-join) recorded
+            before breaking the courier seal helps resolve claims faster.
+          </p>
+
           <div className="flex items-center justify-end gap-2 pt-2">
             <button
               type="button"

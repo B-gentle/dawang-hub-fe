@@ -26,6 +26,7 @@ import {
   UpdateOrderStatusPayload,
 } from "@/lib/api/orders-api";
 import { vendorApi } from "@/lib/api/vendor-api";
+import ConfirmModal from "@/components/ui/ConfirmModal";
 
 export interface VendorOption {
   id: string;
@@ -71,6 +72,9 @@ export default function OrdersManager({
   );
   const [updating, setUpdating] = useState(false);
   const [resolvingDispute, setResolvingDispute] = useState(false);
+  const [pendingResolution, setPendingResolution] = useState<
+    "RELEASE_TO_VENDOR" | "REFUND_CUSTOMER" | null
+  >(null);
   const [resolutionNote, setResolutionNote] = useState("");
 
   const [editStatus, setEditStatus] =
@@ -225,13 +229,6 @@ export default function OrdersManager({
   ) => {
     if (!selectedOrder) return;
 
-    const confirmMessage =
-      resolution === "RELEASE_TO_VENDOR"
-        ? "Release escrow funds to the vendor's withdrawable balance and close this dispute?"
-        : "Cancel this order, reverse vendor escrow, and issue an account refund coupon to the customer?";
-
-    if (!confirm(confirmMessage)) return;
-
     try {
       setResolvingDispute(true);
       const updated = await ordersApi.resolveDisputeAdmin(selectedOrder.id, {
@@ -244,6 +241,7 @@ export default function OrdersManager({
           : "Dispute resolved: Order cancelled & refund coupon issued.",
       );
       setResolutionNote("");
+      setPendingResolution(null);
       setSelectedOrder(updated);
       await loadOrders();
     } catch (err) {
@@ -648,7 +646,7 @@ export default function OrdersManager({
                           type="button"
                           disabled={resolvingDispute}
                           onClick={() =>
-                            handleResolveDispute("RELEASE_TO_VENDOR")
+                            setPendingResolution("RELEASE_TO_VENDOR")
                           }
                           className="px-3 py-2 bg-emerald-700 text-white rounded-md text-[10px] font-bold uppercase tracking-wider hover:bg-emerald-800 disabled:opacity-50 cursor-pointer"
                         >
@@ -660,7 +658,7 @@ export default function OrdersManager({
                           type="button"
                           disabled={resolvingDispute}
                           onClick={() =>
-                            handleResolveDispute("REFUND_CUSTOMER")
+                            setPendingResolution("REFUND_CUSTOMER")
                           }
                           className="px-3 py-2 bg-rose-700 text-white rounded-md text-[10px] font-bold uppercase tracking-wider hover:bg-rose-800 disabled:opacity-50 cursor-pointer"
                         >
@@ -907,6 +905,16 @@ export default function OrdersManager({
                     </div>
                   </div>
 
+                  {mode === "vendor" &&
+                    (editStatus === "PAID" || editStatus === "SHIPPED") && (
+                      <p className="text-[11px] text-[#76726E] bg-[#FAF9F6] border border-[#EAE8E4] rounded-md px-3 py-2 leading-relaxed">
+                        <strong className="text-[#151413]">Dispute Tip:</strong>{" "}
+                        Record a single, continuous, unedited packaging video
+                        (no cut-and-join) showing item condition and sealing
+                        before courier handover.
+                      </p>
+                    )}
+
                   <button
                     type="submit"
                     disabled={updating}
@@ -920,6 +928,35 @@ export default function OrdersManager({
           </div>
         </div>
       )}
+
+      <ConfirmModal
+        isOpen={Boolean(pendingResolution)}
+        variant={
+          pendingResolution === "RELEASE_TO_VENDOR" ? "success" : "danger"
+        }
+        title={
+          pendingResolution === "RELEASE_TO_VENDOR"
+            ? "Release Escrow to Vendor"
+            : "Refund Customer via Coupon"
+        }
+        confirmLabel={
+          pendingResolution === "RELEASE_TO_VENDOR"
+            ? "Release Funds"
+            : "Issue Refund Coupon"
+        }
+        loading={resolvingDispute}
+        description={
+          pendingResolution === "RELEASE_TO_VENDOR"
+            ? "Release escrow funds to the vendor's withdrawable balance and close this dispute?"
+            : "Cancel this order, reverse vendor escrow, and issue an account refund coupon to the customer?"
+        }
+        onCancel={() => setPendingResolution(null)}
+        onConfirm={() => {
+          if (pendingResolution) {
+            return handleResolveDispute(pendingResolution);
+          }
+        }}
+      />
     </div>
   );
 }
