@@ -33,8 +33,8 @@ export default function Hero({
   description = "Style that speaks, Quality that lasts",
   primaryCtaText = "Explore Catalog",
   primaryCtaHref = "/shop",
-  secondaryCtaText = "View Clothing",
-  secondaryCtaHref = "/shop?category=clothes",
+  secondaryCtaText,
+  secondaryCtaHref,
   initialConfig,
 }: HeroProps) {
   const [fetchedConfig, setFetchedConfig] =
@@ -70,6 +70,12 @@ export default function Hero({
   const imageCount = images.length;
   const accentColor = config.themeConfig?.accentColor || "#C4956A";
   const primaryColor = config.themeConfig?.primaryColor || "#151413";
+
+  const isVendorStore = Boolean(config.vendorId);
+  const resolvedSecondaryText =
+    secondaryCtaText ?? (isVendorStore ? "Shop Collection" : "Sell With Us");
+  const resolvedSecondaryHref =
+    secondaryCtaHref ?? (isVendorStore ? "/shop" : "/vendor/setup");
 
   return (
     <section
@@ -147,10 +153,10 @@ export default function Hero({
             {primaryCtaText}
           </Link>
           <Link
-            href={secondaryCtaHref}
+            href={resolvedSecondaryHref}
             className="px-8 py-3.5 border border-white/40 backdrop-blur-xs text-white text-xs font-bold uppercase tracking-widest rounded-md hover:bg-white hover:text-[#151413] transition-colors text-center"
           >
-            {secondaryCtaText}
+            {resolvedSecondaryText}
           </Link>
         </div>
       </div>

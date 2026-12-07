@@ -28,11 +28,11 @@ interface SiteHeaderProps {
   vendorId?: string;
   initialConfig?: Partial<SystemConfig>;
   categoryLinks?: NavCategoryItem[];
+  vendorCtaHref?: string;
 }
 
 const DEFAULT_CATEGORY_LINKS: NavCategoryItem[] = [
   { label: "Clothes", href: "/shop?category=clothes" },
-  { label: "Shoes", href: "/shop?category=shoe" },
 ];
 
 const TOKEN_COOKIE_NAME =
@@ -42,6 +42,7 @@ const SiteHeader = ({
   vendorId,
   initialConfig,
   categoryLinks,
+  vendorCtaHref = "/vendor/setup",
 }: SiteHeaderProps) => {
   const router = useRouter();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
@@ -116,6 +117,7 @@ const SiteHeader = ({
     { label: "Shop", href: "/shop" },
     { label: "Wishlist", href: "/wishlist" },
     ...resolvedCategories,
+    ...(!vendorId ? [{ label: "Sell", href: vendorCtaHref }] : []),
   ];
 
   // Split site name into primary title and subtitle
@@ -325,6 +327,16 @@ const SiteHeader = ({
                     <span>{cat.label}</span>
                   </Link>
                 ))}
+
+                {!vendorId && (
+                  <Link
+                    href={vendorCtaHref}
+                    onClick={() => setIsMobileMenuOpen(false)}
+                    className="py-2 transition-colors border-b border-[#FAF9F6] flex items-center justify-between"
+                  >
+                    <span>Sell With Us</span>
+                  </Link>
+                )}
 
                 <Link
                   href="/wishlist"

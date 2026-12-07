@@ -12,10 +12,10 @@ interface FooterProps {
   vendorId?: string;
   initialConfig?: Partial<SystemConfig>;
   categoryLinks?: NavCategoryItem[];
+  vendorCtaHref?: string;
 }
 
 const DEFAULT_FOOTER_CATEGORIES: NavCategoryItem[] = [
-  { label: "Shoes", href: "/shop?category=shoe" },
   { label: "Clothes", href: "/shop?category=clothes" },
 ];
 
@@ -23,7 +23,12 @@ const emptySubscribe = () => () => {};
 const getYearSnapshot = () => new Date().getFullYear();
 const getServerYearSnapshot = () => 2026;
 
-const Footer = ({ vendorId, initialConfig, categoryLinks }: FooterProps) => {
+const Footer = ({
+  vendorId,
+  initialConfig,
+  categoryLinks,
+  vendorCtaHref = "/vendor/setup",
+}: FooterProps) => {
   const currentYear = useSyncExternalStore(
     emptySubscribe,
     getYearSnapshot,
@@ -236,6 +241,16 @@ const Footer = ({ vendorId, initialConfig, categoryLinks }: FooterProps) => {
                 </Link>
               </li>
             ))}
+            {!vendorId && (
+              <li>
+                <Link
+                  href={vendorCtaHref}
+                  className="hover:text-foreground transition-colors duration-200"
+                >
+                  Sell With Us
+                </Link>
+              </li>
+            )}
           </ul>
         </div>
 
