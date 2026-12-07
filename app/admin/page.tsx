@@ -13,6 +13,7 @@ import {
   LuRefreshCw,
   LuHardDrive,
 } from "react-icons/lu";
+import Loading from "@/app/loading";
 import { apiClient } from "@/lib/api-client";
 import { UserProfile } from "@/lib/api/auth-api";
 import {
@@ -152,12 +153,7 @@ export default function AdminDashboardPage() {
   };
 
   if (loading) {
-    return (
-      <div className="min-h-[50vh] flex flex-col items-center justify-center gap-2 text-xs text-[#76726E]">
-        <LuRefreshCw className="w-6 h-6 animate-spin text-[#C4956A]" />
-        Loading dashboard metrics...
-      </div>
-    );
+    return <Loading />;
   }
 
   return (
