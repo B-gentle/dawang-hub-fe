@@ -166,6 +166,7 @@ export default function ProductFormModal({
                     type="number"
                     required
                     min={0}
+                    step="any"
                     value={formData.price || ""}
                     onChange={(e) =>
                       setFormData((prev) => ({
@@ -183,6 +184,7 @@ export default function ProductFormModal({
                   <input
                     type="number"
                     min={0}
+                    step="any"
                     value={formData.discountPrice || ""}
                     onChange={(e) =>
                       setFormData((prev) => ({
@@ -201,6 +203,7 @@ export default function ProductFormModal({
                     type="number"
                     required
                     min={0}
+                    step={1}
                     value={formData.stockQuantity || ""}
                     onChange={(e) =>
                       setFormData((prev) => ({

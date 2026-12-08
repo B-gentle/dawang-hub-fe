@@ -400,6 +400,8 @@ export default function ProductsManager({
     setSubmitting(true);
 
     const submissionPromise = (async (): Promise<string> => {
+      const normalizedDiscount = Number(formData.discountPrice || 0);
+
       if (editingProduct) {
         const existingUrls = formData.images
           .filter((img) => !img.startsWith("blob:"))
@@ -414,6 +416,7 @@ export default function ProductsManager({
           name: formData.name,
           description: formData.description,
           price: formData.price,
+          discountPrice: normalizedDiscount > 0 ? normalizedDiscount : 0,
           stockQuantity: formData.stockQuantity,
           sku: formData.sku,
           isFeatured: formData.isFeatured,
@@ -423,8 +426,6 @@ export default function ProductsManager({
           colors: formData.colors || [],
         };
 
-        if (formData.discountPrice)
-          updatePayload.discountPrice = formData.discountPrice;
         if (formData.categoryId) updatePayload.categoryId = formData.categoryId;
 
         await apiClient.updateProduct(editingProduct.id, updatePayload);
@@ -451,8 +452,8 @@ export default function ProductsManager({
           colors: formData.colors || [],
         };
 
-        if (formData.discountPrice)
-          creationPayload.discountPrice = formData.discountPrice;
+        if (normalizedDiscount > 0)
+          creationPayload.discountPrice = normalizedDiscount;
         if (formData.categoryId)
           creationPayload.categoryId = formData.categoryId;
 
