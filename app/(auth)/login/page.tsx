@@ -110,114 +110,112 @@ function LoginForm() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-[#FAF9F6] p-4 font-sans text-[#151413]">
-      <div className="w-full max-w-md bg-white border border-[#EAE8E4] rounded-lg p-8 shadow-xs">
-        <div className="text-center mb-6">
-          <h1 className="font-heading text-2xl font-bold text-[#1A1A1A]">
-            Welcome Back
-          </h1>
-          <p className="text-xs text-[#76726E] mt-1">
-            Sign in to access your GlobexMall account
-          </p>
-        </div>
+    <div className="w-full bg-white border border-[#EAE8E4] rounded-lg p-6 sm:p-8 shadow-xs font-sans text-[#151413]">
+      <div className="text-center mb-6">
+        <h1 className="font-heading text-2xl font-bold text-[#1A1A1A]">
+          Welcome Back
+        </h1>
+        <p className="text-xs text-[#76726E] mt-1">
+          Sign in to access your GlobexMall account
+        </p>
+      </div>
 
-        {unverifiedEmail ? (
-          <div className="mb-5 p-4 bg-amber-50 border border-amber-200 text-amber-950 text-xs rounded-md flex flex-col gap-3">
-            <div className="flex items-start gap-2">
-              <FiMail className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
-              <div>
-                <p className="font-bold">Email Verification Required</p>
-                <p className="mt-1 text-amber-900">{error}</p>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              disabled={resendingCode}
-              onClick={handleGoToVerify}
-              className="w-full py-2.5 px-3 bg-[#151413] text-white text-[11px] font-bold uppercase tracking-wider rounded-md hover:bg-[#2A2725] transition-colors flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
-            >
-              {resendingCode ? "Sending Code..." : "Verify Email Now"}
-              <FiArrowRight className="w-3.5 h-3.5 text-[#C4956A]" />
-            </button>
-          </div>
-        ) : (
-          error && (
-            <div className="mb-4 p-3 bg-rose-50 border border-rose-200 text-rose-700 text-xs rounded-md">
-              {error}
-            </div>
-          )
-        )}
-
-        <form onSubmit={handleSubmit} className="flex flex-col gap-4 text-xs">
-          <div>
-            <label className="font-bold uppercase tracking-wider text-[#1A1A1A]">
-              Email Address
-            </label>
-            <input
-              type="email"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="yourmail@email.com"
-              className="w-full mt-1 p-2.5 bg-[#FAF9F6] border border-[#EAE8E4] rounded-md focus:outline-hidden focus:border-[#C4956A]"
-            />
-          </div>
-
-          <div>
-            <div className="flex justify-between items-center">
-              <label className="font-bold uppercase tracking-wider text-[#1A1A1A]">
-                Password
-              </label>
-              <Link
-                href="/forgot-password"
-                className="text-[11px] font-semibold text-[#C4956A] hover:underline"
-              >
-                Forgot password?
-              </Link>
-            </div>
-            <div className="relative mt-1">
-              <input
-                type={showPassword ? "text" : "password"}
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••"
-                className="w-full p-2.5 pr-10 bg-[#FAF9F6] border border-[#EAE8E4] rounded-md focus:outline-hidden focus:border-[#C4956A]"
-              />
-              <button
-                type="button"
-                onClick={() => setShowPassword((prev) => !prev)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-[#76726E] hover:text-[#1A1A1A] transition-colors focus:outline-hidden"
-                aria-label={showPassword ? "Hide password" : "Show password"}
-              >
-                {showPassword ? (
-                  <FiEyeOff className="w-4 h-4" />
-                ) : (
-                  <FiEye className="w-4 h-4" />
-                )}
-              </button>
+      {unverifiedEmail ? (
+        <div className="mb-5 p-4 bg-amber-50 border border-amber-200 text-amber-950 text-xs rounded-md flex flex-col gap-3">
+          <div className="flex items-start gap-2">
+            <FiMail className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+            <div>
+              <p className="font-bold">Email Verification Required</p>
+              <p className="mt-1 text-amber-900">{error}</p>
             </div>
           </div>
 
           <button
-            type="submit"
-            disabled={loading}
-            className="mt-2 py-3 bg-[#171514] text-white font-bold uppercase tracking-wider rounded-md hover:bg-[#2A2725] disabled:opacity-50 transition-colors cursor-pointer"
+            type="button"
+            disabled={resendingCode}
+            onClick={handleGoToVerify}
+            className="w-full py-2.5 px-3 bg-[#151413] text-white text-[11px] font-bold uppercase tracking-wider rounded-md hover:bg-[#2A2725] transition-colors flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
           >
-            {loading ? "Signing in..." : "Sign In"}
+            {resendingCode ? "Sending Code..." : "Verify Email Now"}
+            <FiArrowRight className="w-3.5 h-3.5 text-[#C4956A]" />
           </button>
-        </form>
-
-        <div className="mt-6 text-center text-xs text-[#76726E]">
-          Don&apos;t have an account?{" "}
-          <Link
-            href={withRedirect("/register", redirectTo)}
-            className="font-bold text-[#C4956A] underline uppercase tracking-wider"
-          >
-            Register
-          </Link>
         </div>
+      ) : (
+        error && (
+          <div className="mb-4 p-3 bg-rose-50 border border-rose-200 text-rose-700 text-xs rounded-md">
+            {error}
+          </div>
+        )
+      )}
+
+      <form onSubmit={handleSubmit} className="flex flex-col gap-4 text-xs">
+        <div>
+          <label className="font-bold uppercase tracking-wider text-[#1A1A1A]">
+            Email Address
+          </label>
+          <input
+            type="email"
+            required
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder="yourmail@email.com"
+            className="w-full mt-1 p-2.5 bg-[#FAF9F6] border border-[#EAE8E4] rounded-md focus:outline-hidden focus:border-[#C4956A]"
+          />
+        </div>
+
+        <div>
+          <div className="flex justify-between items-center">
+            <label className="font-bold uppercase tracking-wider text-[#1A1A1A]">
+              Password
+            </label>
+            <Link
+              href="/forgot-password"
+              className="text-[11px] font-semibold text-[#C4956A] hover:underline"
+            >
+              Forgot password?
+            </Link>
+          </div>
+          <div className="relative mt-1">
+            <input
+              type={showPassword ? "text" : "password"}
+              required
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="••••••••"
+              className="w-full p-2.5 pr-10 bg-[#FAF9F6] border border-[#EAE8E4] rounded-md focus:outline-hidden focus:border-[#C4956A]"
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword((prev) => !prev)}
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-[#76726E] hover:text-[#1A1A1A] transition-colors focus:outline-hidden"
+              aria-label={showPassword ? "Hide password" : "Show password"}
+            >
+              {showPassword ? (
+                <FiEyeOff className="w-4 h-4" />
+              ) : (
+                <FiEye className="w-4 h-4" />
+              )}
+            </button>
+          </div>
+        </div>
+
+        <button
+          type="submit"
+          disabled={loading}
+          className="mt-2 py-3 bg-[#171514] text-white font-bold uppercase tracking-wider rounded-md hover:bg-[#2A2725] disabled:opacity-50 transition-colors cursor-pointer"
+        >
+          {loading ? "Signing in..." : "Sign In"}
+        </button>
+      </form>
+
+      <div className="mt-6 text-center text-xs text-[#76726E]">
+        Don&apos;t have an account?{" "}
+        <Link
+          href={withRedirect("/register", redirectTo)}
+          className="font-bold text-[#C4956A] underline uppercase tracking-wider"
+        >
+          Register
+        </Link>
       </div>
     </div>
   );

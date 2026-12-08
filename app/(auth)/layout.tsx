@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 
 export default function AuthLayout({
@@ -6,15 +7,18 @@ export default function AuthLayout({
   children: React.ReactNode;
 }) {
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center bg-muted/30 p-4">
-      <div className="mb-6">
-        <Link href="/" className="flex flex-col items-center gap-0.5">
-          <span className="font-heading text-2xl font-bold tracking-[0.2em] text-[#151413]">
-            GlobexMall
-          </span>
-          {/* <span className="text-[8px] font-bold tracking-[0.3em] uppercase text-[#C4956A]">
-            STORES
-          </span> */}
+    <div className="min-h-screen flex flex-col items-center justify-center bg-[#FAF9F6] px-4 py-8">
+      <div className="mb-5">
+        <Link href="/" className="flex flex-col items-center">
+          <div className="relative w-44 h-24">
+            <Image
+              src="/og-image-christmas-no-bg.png"
+              alt="GlobexMall"
+              fill
+              priority
+              className="object-contain"
+            />
+          </div>
         </Link>
       </div>
       <div className="w-full max-w-md">{children}</div>
