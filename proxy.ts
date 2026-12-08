@@ -8,6 +8,7 @@ const RESERVED_SUBDOMAINS = new Set([
   "mail",
   "app",
   "pms",
+  "test",
 ]);
 
 const SHARED_STORE_PREFIXES = [
