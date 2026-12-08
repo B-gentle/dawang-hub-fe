@@ -27,6 +27,7 @@ import { Category } from "@/types/category";
 import ProductFormModal, {
   MAX_PRODUCT_IMAGES,
 } from "@/components/products/ProductFormModal";
+import ConfirmModal from "@/components/ui/ConfirmModal";
 import { VendorOption } from "../orders/OrdersManager";
 
 interface PaginatedResponse<T> {
@@ -92,6 +93,14 @@ export default function ProductsManager({
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [pendingFiles, setPendingFiles] = useState<File[]>([]);
+
+  // Confirm Modal State
+  const [confirmAction, setConfirmAction] = useState<
+    | { type: "product"; id: string; name: string }
+    | { type: "category"; id: string; name: string }
+    | null
+  >(null);
+  const [confirmLoading, setConfirmLoading] = useState(false);
 
   const [formData, setFormData] = useState<CreateProductInput>({
     name: "",
@@ -225,17 +234,8 @@ export default function ProductsManager({
     }
   };
 
-  const handleDeleteCategory = async (catId: string, catName: string) => {
-    if (!confirm(`Delete category "${catName}"?`)) return;
-    try {
-      await categoryApi.deleteCategory(catId);
-      toast.success("Category deleted");
-      await loadCatalogData();
-    } catch (err) {
-      toast.error(
-        err instanceof Error ? err.message : "Failed to delete category",
-      );
-    }
+  const handleDeleteCategory = (catId: string, catName: string) => {
+    setConfirmAction({ type: "category", id: catId, name: catName });
   };
 
   const openAddModal = () => {
@@ -286,18 +286,33 @@ export default function ProductsManager({
     setIsModalOpen(true);
   };
 
-  const handleDelete = async (id: string) => {
-    if (!confirm("Are you sure you want to delete this product?")) return;
+  const handleDelete = (product: Product) => {
+    setConfirmAction({ type: "product", id: product.id, name: product.name });
+  };
 
-    toast.promise(apiClient.deleteProduct(id), {
-      loading: "Deleting product...",
-      success: () => {
-        loadCatalogData();
-        return "Product deleted successfully";
-      },
-      error: (err: unknown) =>
-        err instanceof Error ? err.message : "Failed to delete product",
-    });
+  const handleExecuteConfirm = async () => {
+    if (!confirmAction) return;
+
+    try {
+      setConfirmLoading(true);
+      if (confirmAction.type === "product") {
+        await apiClient.deleteProduct(confirmAction.id);
+        toast.success("Product deleted successfully");
+      } else {
+        await categoryApi.deleteCategory(confirmAction.id);
+        toast.success("Category deleted");
+      }
+      setConfirmAction(null);
+      await loadCatalogData();
+    } catch (err: unknown) {
+      toast.error(
+        err instanceof Error
+          ? err.message
+          : `Failed to delete ${confirmAction.type}`,
+      );
+    } finally {
+      setConfirmLoading(false);
+    }
   };
 
   const getCategoryName = (product: Product) => {
@@ -885,7 +900,7 @@ export default function ProductsManager({
                             <LuPencil className="w-4 h-4" />
                           </button>
                           <button
-                            onClick={() => handleDelete(product.id)}
+                            onClick={() => handleDelete(product)}
                             className="p-1.5 text-rose-500 hover:text-rose-700 cursor-pointer"
                             aria-label="Delete product"
                           >
@@ -937,6 +952,35 @@ export default function ProductsManager({
         onSubmit={handleSubmit}
         onFileSelect={handleFileSelect}
         onRemoveImage={handleRemoveImage}
+      />
+
+      <ConfirmModal
+        isOpen={Boolean(confirmAction)}
+        variant="danger"
+        title={
+          confirmAction?.type === "category"
+            ? "Delete Category"
+            : "Delete Product"
+        }
+        description={
+          confirmAction ? (
+            <>
+              Are you sure you want to permanently delete{" "}
+              <strong className="text-[#151413]">{confirmAction.name}</strong>?
+              This action cannot be undone.
+            </>
+          ) : null
+        }
+        confirmLabel={
+          confirmAction?.type === "category"
+            ? "Delete Category"
+            : "Delete Product"
+        }
+        loading={confirmLoading}
+        onConfirm={handleExecuteConfirm}
+        onCancel={() => {
+          if (!confirmLoading) setConfirmAction(null);
+        }}
       />
     </div>
   );
