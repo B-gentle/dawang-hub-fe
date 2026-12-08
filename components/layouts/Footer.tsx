@@ -72,7 +72,7 @@ const Footer = ({
       .then((config) => {
         if (isMounted && config) {
           setFetchedConfig({
-            siteName: config.siteName || "Bee Technologies",
+            siteName: config.siteName || "GlobexMall",
             logoUrl: config.logoUrl || "",
             description: config.description || "",
             contactAddress: config.contactAddress || "",
