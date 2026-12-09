@@ -3,6 +3,7 @@ import { headers } from "next/headers";
 import SiteHeader from "@/components/layouts/SiteHeader";
 import Footer from "@/components/layouts/Footer";
 import CartDrawer from "@/components/products/CartDrawer";
+import WhatsAppButton from "@/components/common/WhatsAppButton";
 import { WishlistProvider } from "@/context/WishlistContext";
 import { CartProvider } from "@/context/CartContext";
 import {
@@ -35,6 +36,10 @@ export default async function StoreLayout({
             categoryLinks={vendorBranding?.categoryLinks}
           />
           <CartDrawer />
+          <WhatsAppButton
+            vendorId={vendorBranding?.vendorId}
+            phoneNumber={vendorBranding?.mergedConfig?.whatsappContact}
+          />
         </div>
       </CartProvider>
     </WishlistProvider>
