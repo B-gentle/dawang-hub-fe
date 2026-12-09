@@ -114,6 +114,17 @@ export interface VendorProfile {
   updatedAt?: string;
 }
 
+export interface VendorPromoValidationResult {
+  valid: true;
+  promoCodeId: string;
+  code: string;
+  discountType: "percentage" | "fixed";
+  discountValue: number;
+  originalAmount: number;
+  discountAmount: number;
+  finalAmount: number;
+}
+
 export interface OnboardVendorPayload {
   storeName: string;
   slug: string;
@@ -393,6 +404,12 @@ export const vendorApi = {
     fetcher<VendorProfile>("/vendors/onboard", {
       method: "POST",
       body: JSON.stringify(payload),
+    }),
+
+  validatePromo: (code: string, planId: string) =>
+    fetcher<VendorPromoValidationResult>("/vendors/validate-promo", {
+      method: "POST",
+      body: JSON.stringify({ code, planId }),
     }),
 
   getMyStore: () => fetcher<VendorProfile>("/vendors/me"),

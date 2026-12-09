@@ -289,7 +289,7 @@ function StoreSetupContent() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  const handlePayAndLaunch = async () => {
+  const handlePayAndLaunch = async (promoCode?: string) => {
     if (!termsAccepted) {
       toast.error(
         "You must accept the Terms & Conditions and Privacy Policy before proceeding",
@@ -335,7 +335,14 @@ function StoreSetupContent() {
         reason: "VENDOR_SETUP",
         planId: selectedPlanId,
         draftId,
+        ...(promoCode?.trim() ? { promoCode: promoCode.trim() } : {}),
       });
+
+      if (res.bypassedGateway) {
+        toast.success(res.message || "Subscription activated with promo code");
+        router.push("/vendor/dashboard");
+        return;
+      }
 
       if (res.checkoutUrl) {
         window.location.href = res.checkoutUrl;

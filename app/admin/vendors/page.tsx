@@ -34,6 +34,7 @@ import {
   quotaBarClass,
   quotaPercent,
 } from "@/lib/utils/plan-quota";
+import { formatShortDateNg } from "@/lib/utils/date";
 
 const STATUS_TABS = [
   "ALL",
@@ -55,17 +56,6 @@ interface VendorWithComputedMeta extends AdminVendorSummary {
     isExpiringSoon: boolean;
     hasDurationMismatch: boolean;
   };
-}
-
-function formatShortDate(dateStr?: string | null): string {
-  if (!dateStr) return "N/A";
-  const d = new Date(dateStr);
-  if (Number.isNaN(d.getTime())) return "Invalid date";
-  return d.toLocaleDateString("en-NG", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
 }
 
 function enrichVendor(
@@ -118,9 +108,9 @@ function enrichVendor(
     ...vendor,
     _subMeta: {
       hasExpiry,
-      formattedCreatedDate: formatShortDate(vendor.createdAt),
+      formattedCreatedDate: formatShortDateNg(vendor.createdAt),
       formattedExpiryDate: hasExpiry
-        ? formatShortDate(expiresAt)
+        ? formatShortDateNg(expiresAt)
         : "No expiry set",
       daysRemaining,
       totalSpanDays,
