@@ -48,6 +48,7 @@ export interface SystemConfig {
   heroVideoId: string;
   minFreeDeliveryFare: number;
   defaultFlatShippingFee?: number;
+  platformFeeCapNaira?: number | null;
   vendorPlans?: VendorPlanConfig[];
   termsAndConditions?: string;
   privacyPolicy?: string;

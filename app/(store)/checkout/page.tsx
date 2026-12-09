@@ -28,6 +28,11 @@ import { vendorApi } from "@/lib/api/vendor-api";
 import { systemConfigApi } from "@/lib/api/system-config-api";
 import { couponsApi, CouponItem } from "@/lib/api/coupons-api";
 import { groupCartItemsByVendor } from "@/lib/utils/cart-grouping";
+import {
+  DEFAULT_PLATFORM_FEE_CAP_NAIRA,
+  formatServiceFeeSummaryLabel,
+  sumCartPlatformFees,
+} from "@/lib/utils/platform-service-fee";
 
 const TOKEN_COOKIE_NAME =
   process.env.NEXT_PUBLIC_AUTH_TOKEN_COOKIE_NAME || "dawang_token";
@@ -89,6 +94,9 @@ export default function CheckoutPage() {
     remainingBalance: number;
   } | null>(null);
   const [validatingCoupon, setValidatingCoupon] = useState(false);
+  const [platformFeeCapNaira, setPlatformFeeCapNaira] = useState<number>(
+    DEFAULT_PLATFORM_FEE_CAP_NAIRA,
+  );
 
   const itemsSubtotal = useMemo(
     () =>
@@ -100,8 +108,19 @@ export default function CheckoutPage() {
       }, 0),
     [cart],
   );
+
+  const platformFeeTotal = useMemo(
+    () => sumCartPlatformFees(vendorGroups, platformFeeCapNaira),
+    [vendorGroups, platformFeeCapNaira],
+  );
+
+  const serviceFeeLabel = useMemo(
+    () => formatServiceFeeSummaryLabel(vendorGroups),
+    [vendorGroups],
+  );
+
   const grandTotalBeforeCoupon = Number(
-    (itemsSubtotal + shippingFee).toFixed(2),
+    (itemsSubtotal + platformFeeTotal + shippingFee).toFixed(2),
   );
   const couponDeduction = appliedCoupon
     ? Number(
@@ -114,6 +133,25 @@ export default function CheckoutPage() {
   const finalPayableAmount = Number(
     Math.max(0, grandTotalBeforeCoupon - couponDeduction).toFixed(2),
   );
+
+  useEffect(() => {
+    let active = true;
+    systemConfigApi
+      .getPublicConfig()
+      .then((cfg) => {
+        if (!active) return;
+        const cap = cfg.platformFeeCapNaira;
+        setPlatformFeeCapNaira(
+          cap === null || cap === undefined
+            ? DEFAULT_PLATFORM_FEE_CAP_NAIRA
+            : Number(cap),
+        );
+      })
+      .catch(() => null);
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // Detect subdomain vendor only when cart has no explicit vendorId
   useEffect(() => {
@@ -644,6 +682,8 @@ export default function CheckoutPage() {
               shippingFee={shippingFee}
               storeShippingBreakdowns={storeShippingBreakdowns}
               selectedState={selectedState}
+              platformFeeTotal={platformFeeTotal}
+              serviceFeeLabel={serviceFeeLabel}
             />
           </div>
         </div>

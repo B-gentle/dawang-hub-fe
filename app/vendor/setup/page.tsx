@@ -835,8 +835,8 @@ function StoreSetupContent() {
                   >
                     Privacy Policy
                   </Link>
-                  , including the 2% platform service fee and 24-hour delivery
-                  escrow release rules.{" "}
+                  , including the plan-based customer service fee (capped per
+                  order at checkout) and 24-hour delivery escrow release rules.{" "}
                   <strong className="text-rose-600">*</strong>
                 </span>
               </label>

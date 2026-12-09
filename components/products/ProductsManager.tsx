@@ -267,16 +267,8 @@ export default function ProductsManager({
     setFormData({
       name: product.name,
       description: product.description || "",
-      price:
-        mode === "vendor"
-          ? Number(product.vendorBasePrice ?? product.price)
-          : product.price,
-      discountPrice:
-        mode === "vendor"
-          ? Number(
-              product.vendorBaseDiscountPrice ?? product.discountPrice ?? 0,
-            )
-          : product.discountPrice || 0,
+      price: product.price,
+      discountPrice: product.discountPrice || 0,
       stockQuantity: product.stockQuantity || 0,
       sku: product.sku || "",
       images: (product.images || []).slice(0, MAX_PRODUCT_IMAGES),
@@ -500,7 +492,7 @@ export default function ProductsManager({
           </h1>
           <p className="text-xs text-[#76726E]">
             {mode === "vendor"
-              ? `Manage inventory and categories for ${storeName || "your storefront"} (a 2% platform service fee is added to customer-facing prices)`
+              ? `Manage inventory and categories for ${storeName || "your storefront"}`
               : "Manage store inventory and catalog across all storefronts"}
           </p>
         </div>
@@ -847,10 +839,7 @@ export default function ProductsManager({
                         {mode === "vendor" ? (
                           <>
                             <div>
-                              ₦
-                              {Number(
-                                product.vendorBasePrice ?? product.price ?? 0,
-                              ).toLocaleString()}
+                              ₦{Number(product.price ?? 0).toLocaleString()}
                             </div>
                             <div className="text-[10px] text-[#76726E] font-normal">
                               Listed: ₦

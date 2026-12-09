@@ -50,6 +50,7 @@ export default function AdminSettingsPage() {
     heroVideoId: "",
     minFreeDeliveryFare: 250000,
     defaultFlatShippingFee: 5000,
+    platformFeeCapNaira: 5000,
     vendorPlans: [],
     shippingAndReturnPolicy: "",
   });
@@ -71,6 +72,11 @@ export default function AdminSettingsPage() {
           heroVideoId: data.heroVideoId || "",
           minFreeDeliveryFare: Number(data.minFreeDeliveryFare) || 0,
           defaultFlatShippingFee: Number(data.defaultFlatShippingFee) || 5000,
+          platformFeeCapNaira:
+            data.platformFeeCapNaira === null ||
+            data.platformFeeCapNaira === undefined
+              ? 5000
+              : Number(data.platformFeeCapNaira),
           vendorPlans: data.vendorPlans || [],
           termsAndConditions: data.termsAndConditions || DEFAULT_TERMS_HTML,
           privacyPolicy: data.privacyPolicy || DEFAULT_PRIVACY_HTML,
@@ -155,6 +161,7 @@ export default function AdminSettingsPage() {
         minFreeDeliveryFare: Number(sysConfig.minFreeDeliveryFare) || 0,
         defaultFlatShippingFee:
           Number(sysConfig.defaultFlatShippingFee) || 5000,
+        platformFeeCapNaira: Number(sysConfig.platformFeeCapNaira ?? 5000),
         vendorPlans: sysConfig.vendorPlans,
         termsAndConditions: sysConfig.termsAndConditions,
         privacyPolicy: sysConfig.privacyPolicy,
@@ -174,6 +181,11 @@ export default function AdminSettingsPage() {
         heroVideoId: updated.heroVideoId || "",
         minFreeDeliveryFare: Number(updated.minFreeDeliveryFare) || 0,
         defaultFlatShippingFee: Number(updated.defaultFlatShippingFee) || 5000,
+        platformFeeCapNaira:
+          updated.platformFeeCapNaira === null ||
+          updated.platformFeeCapNaira === undefined
+            ? 5000
+            : Number(updated.platformFeeCapNaira),
         vendorPlans: updated.vendorPlans || [],
         shippingAndReturnPolicy:
           updated.shippingAndReturnPolicy ?? prev.shippingAndReturnPolicy ?? "",
@@ -474,6 +486,38 @@ export default function AdminSettingsPage() {
                         }
                         className="w-full px-3.5 py-2.5 bg-[#FAF9F6] border border-[#EAE8E4] rounded-md focus:outline-hidden focus:border-[#C4956A]"
                       />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-[#EAE8E4]">
+                    <div className="flex flex-col gap-1.5 sm:col-span-2">
+                      <h3 className="font-heading text-sm font-bold uppercase tracking-wider text-[#151413]">
+                        Platform Service Fees
+                      </h3>
+                      <p className="text-[11px] text-[#76726E]">
+                        Cap applied once per vendor order at checkout.
+                      </p>
+                    </div>
+                    <div className="flex flex-col gap-1.5">
+                      <label className="font-bold uppercase tracking-wider text-[#76726E]">
+                        Platform Fee Cap (₦)
+                      </label>
+                      <input
+                        type="number"
+                        min={0}
+                        value={sysConfig.platformFeeCapNaira ?? 5000}
+                        onChange={(e) =>
+                          setSysConfig((prev) => ({
+                            ...prev,
+                            platformFeeCapNaira: Number(e.target.value),
+                          }))
+                        }
+                        className="w-full px-3.5 py-2.5 bg-[#FAF9F6] border border-[#EAE8E4] rounded-md font-bold focus:outline-hidden focus:border-[#C4956A]"
+                      />
+                      <span className="text-[11px] text-[#76726E]">
+                        Maximum service fee charged per vendor order (e.g.
+                        ₦5,000). Set to 0 for no cap.
+                      </span>
                     </div>
                   </div>
 
