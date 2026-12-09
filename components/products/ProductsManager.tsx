@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
 import {
   LuPlus,
   LuPencil,
@@ -29,6 +30,7 @@ import ProductFormModal, {
 } from "@/components/products/ProductFormModal";
 import ConfirmModal from "@/components/ui/ConfirmModal";
 import { VendorOption } from "../orders/OrdersManager";
+import { quotaPromiseError } from "@/lib/utils/plan-quota";
 
 interface PaginatedResponse<T> {
   items?: T[];
@@ -58,6 +60,7 @@ export default function ProductsManager({
   vendors = [],
   initialVendorId = "",
 }: ProductsManagerProps) {
+  const router = useRouter();
   const [products, setProducts] = useState<Product[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [loading, setLoading] = useState(true);
@@ -478,7 +481,9 @@ export default function ProductsManager({
       },
       error: (err: unknown) => {
         setSubmitting(false);
-        return err instanceof Error ? err.message : "Failed to save product";
+        return quotaPromiseError(err, "Failed to save product", () =>
+          router.push("/pricing"),
+        );
       },
     });
   };

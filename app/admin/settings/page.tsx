@@ -27,6 +27,7 @@ import ImageDropzoneUploader from "@/components/ui/ImageDropzoneUploader";
 import HeroMediaConfigurator from "@/components/vendor/HeroMediaConfigurator";
 import ShippingPolicyEditorCard from "@/components/common/ShippingPolicyEditorCard";
 import { DEFAULT_TERMS_HTML, DEFAULT_PRIVACY_HTML } from "@/lib/legal-defaults";
+import { formatStorageMbHint } from "@/lib/utils/plan-quota";
 
 export default function AdminSettingsPage() {
   const [activeTab, setActiveTab] = useState<
@@ -93,6 +94,26 @@ export default function AdminSettingsPage() {
       isMounted = false;
     };
   }, []);
+
+  const handlePlanQuotaChange = (
+    planId: string,
+    field: "maxProducts" | "maxStorageMb",
+    rawValue: string,
+  ) => {
+    const trimmed = rawValue.trim();
+    const numeric = Number(trimmed);
+    const nextValue =
+      trimmed === "" || !Number.isFinite(numeric) || numeric <= 0
+        ? null
+        : Math.floor(numeric);
+
+    setSysConfig((prev) => ({
+      ...prev,
+      vendorPlans: (prev.vendorPlans || []).map((plan) =>
+        plan.id === planId ? { ...plan, [field]: nextValue } : plan,
+      ),
+    }));
+  };
 
   const handlePlanFieldChange = (
     planId: string,
@@ -577,8 +598,10 @@ export default function AdminSettingsPage() {
                       Vendor Storefront Subscription Plans
                     </h2>
                     <p className="text-[#76726E] text-xs mt-0.5">
-                      Adjust billing cycle prices and badges shown during vendor
-                      onboarding. Changes take effect immediately on checkout.
+                      Adjust billing cycle prices, product caps, and media
+                      storage limits shown during vendor onboarding. Blank or 0
+                      on a quota means unlimited. Changes take effect
+                      immediately on checkout.
                     </p>
                   </div>
 
@@ -682,6 +705,53 @@ export default function AdminSettingsPage() {
                               }
                               className="px-3 py-2 bg-white border border-[#EAE8E4] rounded-md"
                             />
+                          </div>
+
+                          <div className="flex flex-col gap-1">
+                            <span className="text-[10px] font-bold uppercase text-[#76726E]">
+                              Max Products
+                            </span>
+                            <input
+                              type="number"
+                              min={0}
+                              placeholder="Unlimited"
+                              value={plan.maxProducts ?? ""}
+                              onChange={(e) =>
+                                handlePlanQuotaChange(
+                                  plan.id,
+                                  "maxProducts",
+                                  e.target.value,
+                                )
+                              }
+                              className="px-3 py-2 bg-white border border-[#EAE8E4] rounded-md font-bold"
+                            />
+                            <span className="text-[10px] text-[#76726E]">
+                              Blank or 0 = unlimited
+                            </span>
+                          </div>
+
+                          <div className="flex flex-col gap-1">
+                            <span className="text-[10px] font-bold uppercase text-[#76726E]">
+                              Max Storage (MB)
+                            </span>
+                            <input
+                              type="number"
+                              min={0}
+                              placeholder="Unlimited"
+                              value={plan.maxStorageMb ?? ""}
+                              onChange={(e) =>
+                                handlePlanQuotaChange(
+                                  plan.id,
+                                  "maxStorageMb",
+                                  e.target.value,
+                                )
+                              }
+                              className="px-3 py-2 bg-white border border-[#EAE8E4] rounded-md font-bold"
+                            />
+                            <span className="text-[10px] text-[#76726E]">
+                              {formatStorageMbHint(plan.maxStorageMb)} · blank
+                              or 0 = unlimited
+                            </span>
                           </div>
                         </div>
                       </div>

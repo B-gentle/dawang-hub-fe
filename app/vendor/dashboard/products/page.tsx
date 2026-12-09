@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { vendorApi, VendorProfile } from "@/lib/api/vendor-api";
 import ProductsManager from "@/components/products/ProductsManager";
+import { VendorQuotaUsage } from "@/components/vendor/VendorQuotaUsage";
 
 export default function VendorProductsPage() {
   const [vendor, setVendor] = useState<VendorProfile | null>(null);
@@ -21,10 +22,13 @@ export default function VendorProductsPage() {
   }, []);
 
   return (
-    <ProductsManager
-      mode="vendor"
-      vendorId={vendor?.id}
-      storeName={vendor?.storeName}
-    />
+    <div className="flex flex-col gap-6">
+      <VendorQuotaUsage />
+      <ProductsManager
+        mode="vendor"
+        vendorId={vendor?.id}
+        storeName={vendor?.storeName}
+      />
+    </div>
   );
 }

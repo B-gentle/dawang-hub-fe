@@ -55,6 +55,24 @@ export interface AdminRevealedKycResponse {
   auditTrail: KycAuditRecord[];
 }
 
+/** Postgres `decimal` and `bigint` columns are JSON strings from the driver. */
+export type DbNumeric = string | number;
+
+export interface VendorThemeConfig {
+  primaryColor?: string;
+  accentColor?: string;
+  backgroundColor?: string;
+  heroType?: "IMAGE" | "VIDEO";
+  heroImages?: string[];
+  heroVideoId?: string;
+  tagline?: string;
+  subtitle?: string;
+  location?: string;
+  contactAddress?: string;
+  minFreeDeliveryFare?: number;
+}
+
+/** Row returned by GET /vendors/me, onboard, and the public storefront lookup. */
 export interface VendorProfile {
   id: string;
   userId: string;
@@ -64,14 +82,13 @@ export interface VendorProfile {
   logoUrl?: string;
   bannerUrl?: string;
   whatsappNumber?: string;
-  planId?: string;
-  planName?: string | null;
+  planId?: string | null;
   planExpiresAt?: string | null;
-  isExpired?: boolean;
-  daysRemaining?: number | null;
-  pendingBalance?: number;
-  withdrawableBalance?: number;
-  totalWithdrawn?: number;
+  maxProducts?: number | null;
+  maxStorageBytes?: DbNumeric | null;
+  pendingBalance?: DbNumeric;
+  withdrawableBalance?: DbNumeric;
+  totalWithdrawn?: DbNumeric;
   shippingRates?: StateShippingRate[];
   bvnVerified?: boolean;
   bvnLast4?: string | null;
@@ -82,35 +99,19 @@ export interface VendorProfile {
   kycConsentAccepted?: boolean;
   kycConsentAcceptedAt?: string | null;
   kycPolicyVersion?: string;
-  themeConfig?: {
-    primaryColor?: string;
-    accentColor?: string;
-    backgroundColor?: string;
-    heroType?: "IMAGE" | "VIDEO";
-    heroImages?: string[];
-    heroVideoId?: string;
-    tagline?: string;
-    subtitle?: string;
-    location?: string;
-    contactAddress?: string;
-    minFreeDeliveryFare?: number;
-    navCategories?: Array<{
-      label?: string;
-      name?: string;
-      slug?: string;
-      id?: string;
-    }>;
-  };
-  businessHours?:
-    Record<string, { open: string; close: string; closed?: boolean }> | string;
+  themeConfig?: VendorThemeConfig;
+  businessHours?: Record<string, unknown> | string;
   bankCode?: string;
   bankName?: string;
   accountNumber?: string;
   accountName?: string;
   monnifySubAccountCode?: string;
-  platformCommissionPercent: number;
+  platformCommissionPercent: DbNumeric;
   status: VendorStatus;
+  termsAccepted?: boolean;
+  termsAcceptedAt?: string | null;
   createdAt: string;
+  updatedAt?: string;
 }
 
 export interface OnboardVendorPayload {
@@ -134,6 +135,12 @@ export interface VendorDashboardStats {
   pendingBalance?: number;
   withdrawableBalance?: number;
   totalWithdrawn?: number;
+  planId?: string | null;
+  planName?: string | null;
+  planExpiresAt?: string | null;
+  maxProducts?: number | null;
+  storageUsedBytes?: number;
+  maxStorageBytes?: number | null;
   recentOrders: Array<{
     id: string;
     totalAmount: number;
@@ -304,13 +311,9 @@ export interface PlatformTransactionsResponse {
 }
 
 export interface AdminVendorSummary extends VendorProfile {
-  status: VendorStatus;
-  pendingBalance?: number;
-  withdrawableBalance?: number;
-  totalWithdrawn?: number;
-  bankName?: string;
-  accountNumber?: string;
-  accountName?: string;
+  planName?: string | null;
+  isExpired?: boolean;
+  daysRemaining?: number | null;
   productCount?: number;
   orderCount?: number;
   storageUsedBytes?: number;

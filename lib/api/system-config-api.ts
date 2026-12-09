@@ -18,6 +18,9 @@ export interface VendorPlanConfig {
   name: string;
   durationMonths: number;
   price: number;
+  commissionPercent: number;
+  maxProducts?: number | null;
+  maxStorageMb?: number | null;
   billingLabel: string;
   effectiveMonthlyLabel: string;
   savingsLabel?: string;

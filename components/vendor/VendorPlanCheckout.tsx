@@ -1,30 +1,63 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { LuCheck, LuSparkles, LuCreditCard, LuRefreshCw } from "react-icons/lu";
+import Link from "next/link";
+import {
+  LuCheck,
+  LuSparkles,
+  LuCreditCard,
+  LuRefreshCw,
+  LuArrowRight,
+  LuPackage,
+  LuHardDrive,
+} from "react-icons/lu";
 import { toast } from "sonner";
 import { systemConfigApi, VendorPlanConfig } from "@/lib/api/system-config-api";
 
 interface VendorPlanCheckoutProps {
-  siteName: string;
-  slug: string;
-  rootDomain: string;
-  resolvedAccountName: string;
-  bankName: string;
-  selectedPlanId: string;
-  submitting: boolean;
-  onSelectPlan: (planId: string) => void;
-  onPayAndLaunch: () => void;
+  mode?: "checkout" | "showcase";
+  siteName?: string;
+  slug?: string;
+  rootDomain?: string;
+  resolvedAccountName?: string;
+  bankName?: string;
+  selectedPlanId?: string;
+  submitting?: boolean;
+  onSelectPlan?: (planId: string) => void;
+  onPayAndLaunch?: () => void;
+}
+
+function formatStorageLimit(maxStorageMb?: number | null): string {
+  if (
+    maxStorageMb === null ||
+    maxStorageMb === undefined ||
+    maxStorageMb <= 0
+  ) {
+    return "Unlimited storage";
+  }
+  if (maxStorageMb >= 1024) {
+    const gb = maxStorageMb / 1024;
+    return `${Number.isInteger(gb) ? gb : gb.toFixed(1)} GB media storage`;
+  }
+  return `${maxStorageMb} MB media storage`;
+}
+
+function formatProductLimit(maxProducts?: number | null): string {
+  if (maxProducts === null || maxProducts === undefined || maxProducts <= 0) {
+    return "Unlimited products";
+  }
+  return `Up to ${maxProducts.toLocaleString()} products`;
 }
 
 export function VendorPlanCheckout({
-  siteName,
-  slug,
-  rootDomain,
-  resolvedAccountName,
-  bankName,
-  selectedPlanId,
-  submitting,
+  mode = "checkout",
+  siteName = "",
+  slug = "",
+  rootDomain = process.env.NEXT_PUBLIC_ROOT_DOMAIN || "globexmall.com",
+  resolvedAccountName = "",
+  bankName = "",
+  selectedPlanId = "",
+  submitting = false,
   onSelectPlan,
   onPayAndLaunch,
 }: VendorPlanCheckoutProps) {
@@ -40,6 +73,8 @@ export function VendorPlanCheckout({
         const dbPlans = cfg.vendorPlans || [];
         setPlans(dbPlans);
         if (
+          mode === "checkout" &&
+          onSelectPlan &&
           dbPlans.length > 0 &&
           !dbPlans.some((p) => p.id === selectedPlanId)
         ) {
@@ -59,7 +94,7 @@ export function VendorPlanCheckout({
     return () => {
       active = false;
     };
-  }, [onSelectPlan, selectedPlanId]);
+  }, [mode, onSelectPlan, selectedPlanId]);
 
   const activePlan =
     plans.find((p) => p.id === selectedPlanId) ||
@@ -79,31 +114,50 @@ export function VendorPlanCheckout({
     <div className="max-w-6xl mx-auto px-4 sm:px-8 py-10 space-y-8">
       <div className="text-center space-y-2">
         <span className="text-[11px] font-bold uppercase tracking-[0.25em] text-[#C4956A]">
-          Final Step • Storefront Activation
+          {mode === "showcase"
+            ? "Transparent Vendor Plans"
+            : "Final Step • Storefront Activation"}
         </span>
         <h2 className="font-heading text-2xl sm:text-3xl font-extrabold uppercase">
-          Choose Your Billing Cycle
+          {mode === "showcase"
+            ? "Simple Pricing for Every Storefront"
+            : "Choose Your Billing Cycle"}
         </h2>
-        <p className="text-xs text-[#76726E] max-w-lg mx-auto">
-          Launching <span className="font-bold text-[#151413]">{siteName}</span>{" "}
-          ({slug}.{rootDomain}) • Payouts to{" "}
-          <span className="font-bold text-[#151413]">
-            {resolvedAccountName}
-          </span>{" "}
-          ({bankName})
-        </p>
+        {mode === "showcase" ? (
+          <p className="text-xs text-[#76726E] max-w-xl mx-auto">
+            Launch your own branded storefront subdomain with automated bank
+            escrow, instant payouts, and full catalog control. Upgrade anytime
+            as your inventory grows.
+          </p>
+        ) : (
+          <p className="text-xs text-[#76726E] max-w-lg mx-auto">
+            Launching{" "}
+            <span className="font-bold text-[#151413]">{siteName}</span> ({slug}
+            .{rootDomain}) • Payouts to{" "}
+            <span className="font-bold text-[#151413]">
+              {resolvedAccountName}
+            </span>{" "}
+            ({bankName})
+          </p>
+        )}
       </div>
 
-      {/* 4-Plan Grid */}
+      {/* Plan Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
         {plans.map((plan) => {
-          const selected = plan.id === activePlan?.id;
+          const selected = mode === "checkout" && plan.id === activePlan?.id;
           return (
             <div
               key={plan.id}
-              onClick={() => onSelectPlan(plan.id)}
-              className={`relative rounded-xl p-5 border transition-all cursor-pointer flex flex-col justify-between ${
-                selected
+              onClick={
+                mode === "checkout" && onSelectPlan
+                  ? () => onSelectPlan(plan.id)
+                  : undefined
+              }
+              className={`relative rounded-xl p-5 border transition-all flex flex-col justify-between ${
+                mode === "checkout" ? "cursor-pointer" : ""
+              } ${
+                selected || (mode === "showcase" && plan.recommended)
                   ? "bg-white border-[#151413] ring-2 ring-[#C4956A] shadow-lg"
                   : "bg-white border-[#EAE8E4] hover:border-[#C4956A]"
               }`}
@@ -137,9 +191,21 @@ export function VendorPlanCheckout({
                     </span>
                   ) : (
                     <span className="inline-block text-[10px] text-[#A39E98]">
-                      Standard monthly rate
+                      Standard billing rate
                     </span>
                   )}
+                </div>
+
+                {/* Explicit Plan Quotas */}
+                <div className="p-2.5 rounded-lg bg-[#FAF9F6] border border-[#EAE8E4] space-y-1.5 text-[11px]">
+                  <div className="flex items-center gap-2 font-semibold text-[#151413]">
+                    <LuPackage className="w-3.5 h-3.5 text-[#C4956A] shrink-0" />
+                    <span>{formatProductLimit(plan.maxProducts)}</span>
+                  </div>
+                  <div className="flex items-center gap-2 font-semibold text-[#151413]">
+                    <LuHardDrive className="w-3.5 h-3.5 text-[#C4956A] shrink-0" />
+                    <span>{formatStorageLimit(plan.maxStorageMb)}</span>
+                  </div>
                 </div>
 
                 <ul className="space-y-2 text-[11px]">
@@ -152,24 +218,38 @@ export function VendorPlanCheckout({
                 </ul>
               </div>
 
-              <div className="mt-5 pt-3.5 border-t border-[#EAE8E4] flex items-center justify-between text-[11px] font-bold uppercase tracking-wider">
-                <span>{selected ? "Selected" : "Select"}</span>
-                <span
-                  className={`w-4 h-4 rounded-full border flex items-center justify-center ${
-                    selected
-                      ? "bg-[#151413] border-[#151413] text-[#C4956A]"
-                      : "border-[#EAE8E4]"
+              {mode === "checkout" ? (
+                <div className="mt-5 pt-3.5 border-t border-[#EAE8E4] flex items-center justify-between text-[11px] font-bold uppercase tracking-wider">
+                  <span>{selected ? "Selected" : "Select"}</span>
+                  <span
+                    className={`w-4 h-4 rounded-full border flex items-center justify-center ${
+                      selected
+                        ? "bg-[#151413] border-[#151413] text-[#C4956A]"
+                        : "border-[#EAE8E4]"
+                    }`}
+                  >
+                    {selected && <LuCheck className="w-2.5 h-2.5" />}
+                  </span>
+                </div>
+              ) : (
+                <Link
+                  href={`/vendor/setup?plan=${encodeURIComponent(plan.id)}`}
+                  className={`mt-5 py-2.5 px-4 rounded-md text-[11px] font-bold uppercase tracking-widest flex items-center justify-center gap-1.5 transition-colors ${
+                    plan.recommended
+                      ? "bg-[#151413] text-white hover:bg-[#2A2725]"
+                      : "bg-[#FAF9F6] border border-[#EAE8E4] text-[#151413] hover:border-[#C4956A]"
                   }`}
                 >
-                  {selected && <LuCheck className="w-2.5 h-2.5" />}
-                </span>
-              </div>
+                  <span>Start with {plan.name}</span>
+                  <LuArrowRight className="w-3.5 h-3.5 text-[#C4956A]" />
+                </Link>
+              )}
             </div>
           );
         })}
       </div>
 
-      {activePlan && (
+      {mode === "checkout" && activePlan && (
         <div className="bg-white p-6 rounded-xl border border-[#EAE8E4] flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="text-xs">
             <p className="font-bold uppercase tracking-wider">
