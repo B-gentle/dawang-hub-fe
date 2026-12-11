@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Inter, Plus_Jakarta_Sans } from "next/font/google";
+import { GoogleAnalytics } from "@next/third-parties/google";
 import "./globals.css";
 import { Toaster } from "sonner";
 
@@ -19,6 +20,8 @@ const plusJakarta = Plus_Jakarta_Sans({
 
 // Configure base URL for Open Graph images
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL!;
+
+const gaId = process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID;
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
@@ -62,6 +65,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <body className="min-h-screen bg-background text-foreground font-sans antialiased">
         {children}
+        {gaId && <GoogleAnalytics gaId={gaId} />}
         <Toaster
           position="top-right"
           richColors
