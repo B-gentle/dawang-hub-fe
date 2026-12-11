@@ -17,6 +17,7 @@ import {
   LuLogOut,
   LuStore,
   LuReceipt,
+  LuTag,
 } from "react-icons/lu";
 import { toast } from "sonner";
 import { apiClient } from "@/lib/api-client";
@@ -83,6 +84,7 @@ export function AdminSidebar({ isOpen = false, onClose }: AdminSidebarProps) {
     { label: "Categories", href: "/admin/categories", icon: LuFolderTree },
     { label: "Customers", href: "/admin/customers", icon: LuUsers },
     { label: "Vendors", href: "/admin/vendors", icon: LuStore },
+    { label: "Promo Codes", href: "/admin/promo-codes", icon: LuTag },
     { label: "Transactions", href: "/admin/transactions", icon: LuReceipt },
     { label: "Analytics", href: "/admin/analytics", icon: LuChartBar },
   ];

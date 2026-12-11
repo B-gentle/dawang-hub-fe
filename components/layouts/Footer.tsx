@@ -72,7 +72,7 @@ const Footer = ({
       .then((config) => {
         if (isMounted && config) {
           setFetchedConfig({
-            siteName: config.siteName || "Bee Technologies",
+            siteName: config.siteName || "GlobexMall",
             logoUrl: config.logoUrl || "",
             description: config.description || "",
             contactAddress: config.contactAddress || "",
@@ -242,14 +242,24 @@ const Footer = ({
               </li>
             ))}
             {!vendorId && (
-              <li>
-                <Link
-                  href={vendorCtaHref}
-                  className="hover:text-foreground transition-colors duration-200"
-                >
-                  Sell With Us
-                </Link>
-              </li>
+              <>
+                <li>
+                  <Link
+                    href={vendorCtaHref}
+                    className="hover:text-foreground transition-colors duration-200"
+                  >
+                    Sell With Us
+                  </Link>
+                </li>
+                <li>
+                  <Link
+                    href="/pricing"
+                    className="hover:text-foreground transition-colors duration-200"
+                  >
+                    Vendor Pricing
+                  </Link>
+                </li>
+              </>
             )}
           </ul>
         </div>

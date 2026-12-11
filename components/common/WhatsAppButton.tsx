@@ -7,43 +7,61 @@ import { systemConfigApi, SystemConfig } from "@/lib/api/system-config-api";
 
 interface WhatsAppButtonProps {
   phoneNumber?: string;
+  vendorId?: string;
   message?: string;
 }
 
 export default function WhatsAppButton({
-  phoneNumber: propPhoneNumber = "2349030657610",
+  phoneNumber: propPhoneNumber,
+  vendorId,
   message: customMessage,
 }: WhatsAppButtonProps) {
   const [config, setConfig] = useState<
     Pick<SystemConfig, "siteName" | "whatsappContact">
   >({
-    siteName: "Bee Technologies",
-    whatsappContact: propPhoneNumber,
+    siteName: "Globexmall",
+    whatsappContact: propPhoneNumber || "",
   });
+  const [ready, setReady] = useState(false);
 
   useEffect(() => {
     let isMounted = true;
     systemConfigApi
-      .getPublicConfig()
+      .getPublicConfig(vendorId)
       .then((data) => {
-        if (isMounted && data) {
-          setConfig({
-            siteName: data.siteName || "Bee Technologies",
-            whatsappContact: data.whatsappContact || propPhoneNumber,
-          });
-        }
+        if (!isMounted || !data) return;
+        setConfig({
+          siteName: data.siteName || "Globexmall",
+          whatsappContact:
+            data.whatsappContact?.trim() || propPhoneNumber?.trim() || "",
+        });
       })
       .catch((err) => {
         console.warn("Failed to fetch WhatsApp config:", err);
+        if (isMounted && propPhoneNumber) {
+          setConfig((prev) => ({
+            ...prev,
+            whatsappContact: propPhoneNumber,
+          }));
+        }
+      })
+      .finally(() => {
+        if (isMounted) setReady(true);
       });
 
     return () => {
       isMounted = false;
     };
-  }, [propPhoneNumber]);
+  }, [propPhoneNumber, vendorId]);
 
-  // Clean phone number (strip spaces, dashes, or '+' signs)
-  const phone = config.whatsappContact.replace(/\D/g, "") || propPhoneNumber;
+  const phone = (config.whatsappContact || propPhoneNumber || "").replace(
+    /\D/g,
+    "",
+  );
+
+  if (!ready || !phone) {
+    return null;
+  }
 
   // Use custom message if explicitly passed, otherwise dynamically insert siteName
   const message =
@@ -75,7 +93,7 @@ export default function WhatsAppButton({
 
         {/* Tooltip on hover */}
         <span className="absolute right-16 bg-[#151413] text-white text-[10px] font-bold uppercase tracking-wider px-2.5 py-1.5 rounded-md whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none shadow-md">
-          Chat with Admin
+          {vendorId ? "Chat with store" : "Chat with support"}
         </span>
       </a>
     </motion.div>

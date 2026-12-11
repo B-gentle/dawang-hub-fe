@@ -27,6 +27,7 @@ import ImageDropzoneUploader from "@/components/ui/ImageDropzoneUploader";
 import HeroMediaConfigurator from "@/components/vendor/HeroMediaConfigurator";
 import ShippingPolicyEditorCard from "@/components/common/ShippingPolicyEditorCard";
 import { DEFAULT_TERMS_HTML, DEFAULT_PRIVACY_HTML } from "@/lib/legal-defaults";
+import { formatStorageMbHint } from "@/lib/utils/plan-quota";
 
 export default function AdminSettingsPage() {
   const [activeTab, setActiveTab] = useState<
@@ -49,6 +50,7 @@ export default function AdminSettingsPage() {
     heroVideoId: "",
     minFreeDeliveryFare: 250000,
     defaultFlatShippingFee: 5000,
+    platformFeeCapNaira: 5000,
     vendorPlans: [],
     shippingAndReturnPolicy: "",
   });
@@ -70,6 +72,11 @@ export default function AdminSettingsPage() {
           heroVideoId: data.heroVideoId || "",
           minFreeDeliveryFare: Number(data.minFreeDeliveryFare) || 0,
           defaultFlatShippingFee: Number(data.defaultFlatShippingFee) || 5000,
+          platformFeeCapNaira:
+            data.platformFeeCapNaira === null ||
+            data.platformFeeCapNaira === undefined
+              ? 5000
+              : Number(data.platformFeeCapNaira),
           vendorPlans: data.vendorPlans || [],
           termsAndConditions: data.termsAndConditions || DEFAULT_TERMS_HTML,
           privacyPolicy: data.privacyPolicy || DEFAULT_PRIVACY_HTML,
@@ -93,6 +100,26 @@ export default function AdminSettingsPage() {
       isMounted = false;
     };
   }, []);
+
+  const handlePlanQuotaChange = (
+    planId: string,
+    field: "maxProducts" | "maxStorageMb",
+    rawValue: string,
+  ) => {
+    const trimmed = rawValue.trim();
+    const numeric = Number(trimmed);
+    const nextValue =
+      trimmed === "" || !Number.isFinite(numeric) || numeric <= 0
+        ? null
+        : Math.floor(numeric);
+
+    setSysConfig((prev) => ({
+      ...prev,
+      vendorPlans: (prev.vendorPlans || []).map((plan) =>
+        plan.id === planId ? { ...plan, [field]: nextValue } : plan,
+      ),
+    }));
+  };
 
   const handlePlanFieldChange = (
     planId: string,
@@ -134,6 +161,7 @@ export default function AdminSettingsPage() {
         minFreeDeliveryFare: Number(sysConfig.minFreeDeliveryFare) || 0,
         defaultFlatShippingFee:
           Number(sysConfig.defaultFlatShippingFee) || 5000,
+        platformFeeCapNaira: Number(sysConfig.platformFeeCapNaira ?? 5000),
         vendorPlans: sysConfig.vendorPlans,
         termsAndConditions: sysConfig.termsAndConditions,
         privacyPolicy: sysConfig.privacyPolicy,
@@ -153,6 +181,11 @@ export default function AdminSettingsPage() {
         heroVideoId: updated.heroVideoId || "",
         minFreeDeliveryFare: Number(updated.minFreeDeliveryFare) || 0,
         defaultFlatShippingFee: Number(updated.defaultFlatShippingFee) || 5000,
+        platformFeeCapNaira:
+          updated.platformFeeCapNaira === null ||
+          updated.platformFeeCapNaira === undefined
+            ? 5000
+            : Number(updated.platformFeeCapNaira),
         vendorPlans: updated.vendorPlans || [],
         shippingAndReturnPolicy:
           updated.shippingAndReturnPolicy ?? prev.shippingAndReturnPolicy ?? "",
@@ -456,6 +489,38 @@ export default function AdminSettingsPage() {
                     </div>
                   </div>
 
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-[#EAE8E4]">
+                    <div className="flex flex-col gap-1.5 sm:col-span-2">
+                      <h3 className="font-heading text-sm font-bold uppercase tracking-wider text-[#151413]">
+                        Platform Service Fees
+                      </h3>
+                      <p className="text-[11px] text-[#76726E]">
+                        Cap applied once per vendor order at checkout.
+                      </p>
+                    </div>
+                    <div className="flex flex-col gap-1.5">
+                      <label className="font-bold uppercase tracking-wider text-[#76726E]">
+                        Platform Fee Cap (₦)
+                      </label>
+                      <input
+                        type="number"
+                        min={0}
+                        value={sysConfig.platformFeeCapNaira ?? 5000}
+                        onChange={(e) =>
+                          setSysConfig((prev) => ({
+                            ...prev,
+                            platformFeeCapNaira: Number(e.target.value),
+                          }))
+                        }
+                        className="w-full px-3.5 py-2.5 bg-[#FAF9F6] border border-[#EAE8E4] rounded-md font-bold focus:outline-hidden focus:border-[#C4956A]"
+                      />
+                      <span className="text-[11px] text-[#76726E]">
+                        Maximum service fee charged per vendor order (e.g.
+                        ₦5,000). Set to 0 for no cap.
+                      </span>
+                    </div>
+                  </div>
+
                   <div className="flex flex-col gap-1.5">
                     <label className="font-bold uppercase tracking-wider text-[#76726E] flex items-center gap-1">
                       <LuMapPin className="w-3.5 h-3.5 text-[#C4956A]" /> Full
@@ -577,8 +642,10 @@ export default function AdminSettingsPage() {
                       Vendor Storefront Subscription Plans
                     </h2>
                     <p className="text-[#76726E] text-xs mt-0.5">
-                      Adjust billing cycle prices and badges shown during vendor
-                      onboarding. Changes take effect immediately on checkout.
+                      Adjust billing cycle prices, product caps, and media
+                      storage limits shown during vendor onboarding. Blank or 0
+                      on a quota means unlimited. Changes take effect
+                      immediately on checkout.
                     </p>
                   </div>
 
@@ -682,6 +749,53 @@ export default function AdminSettingsPage() {
                               }
                               className="px-3 py-2 bg-white border border-[#EAE8E4] rounded-md"
                             />
+                          </div>
+
+                          <div className="flex flex-col gap-1">
+                            <span className="text-[10px] font-bold uppercase text-[#76726E]">
+                              Max Products
+                            </span>
+                            <input
+                              type="number"
+                              min={0}
+                              placeholder="Unlimited"
+                              value={plan.maxProducts ?? ""}
+                              onChange={(e) =>
+                                handlePlanQuotaChange(
+                                  plan.id,
+                                  "maxProducts",
+                                  e.target.value,
+                                )
+                              }
+                              className="px-3 py-2 bg-white border border-[#EAE8E4] rounded-md font-bold"
+                            />
+                            <span className="text-[10px] text-[#76726E]">
+                              Blank or 0 = unlimited
+                            </span>
+                          </div>
+
+                          <div className="flex flex-col gap-1">
+                            <span className="text-[10px] font-bold uppercase text-[#76726E]">
+                              Max Storage (MB)
+                            </span>
+                            <input
+                              type="number"
+                              min={0}
+                              placeholder="Unlimited"
+                              value={plan.maxStorageMb ?? ""}
+                              onChange={(e) =>
+                                handlePlanQuotaChange(
+                                  plan.id,
+                                  "maxStorageMb",
+                                  e.target.value,
+                                )
+                              }
+                              className="px-3 py-2 bg-white border border-[#EAE8E4] rounded-md font-bold"
+                            />
+                            <span className="text-[10px] text-[#76726E]">
+                              {formatStorageMbHint(plan.maxStorageMb)} · blank
+                              or 0 = unlimited
+                            </span>
                           </div>
                         </div>
                       </div>

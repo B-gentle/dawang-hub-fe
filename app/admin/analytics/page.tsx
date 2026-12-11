@@ -1,32 +1,37 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   LuTrendingUp,
   LuShoppingBag,
   LuDollarSign,
   LuRefreshCw,
-  LuCalendar,
   LuImage,
   LuHardDrive,
   LuArrowUpRight,
   LuStore,
 } from "react-icons/lu";
 import { toast } from "sonner";
-import { apiClient } from "@/lib/api-client";
 import {
-  analyticsApi,
+  adminApi,
   RevenueOverviewResponse,
   TopProductItem,
-  TopVendorItem,
-} from "@/lib/api/analytics-api";
+} from "@/lib/api/admin-api";
+import { analyticsApi, TopVendorItem } from "@/lib/api/analytics-api";
 import { vendorApi, PlatformStorageStats } from "@/lib/api/vendor-api";
 import { formatBytes } from "@/lib/utils/format-bytes";
+import {
+  AdminDateFilterState,
+  DEFAULT_ADMIN_DATE_FILTER,
+  buildAnalyticsFilterParams,
+  getActiveFilterLabel,
+} from "@/lib/utils/admin-date-filter";
+import AdminDateFilterBar from "@/components/admin/AdminDateFilterBar";
 
 export default function AdminAnalyticsPage() {
-  const [period, setPeriod] = useState<"weekly" | "monthly" | "yearly">(
-    "monthly",
+  const [filterState, setFilterState] = useState<AdminDateFilterState>(
+    DEFAULT_ADMIN_DATE_FILTER,
   );
   const [loading, setLoading] = useState(true);
 
@@ -38,56 +43,64 @@ export default function AdminAnalyticsPage() {
     null,
   );
 
-  const loadAnalyticsData = async () => {
-    try {
-      setLoading(true);
-
-      const [revenueData, productsData, vendorsData, storageData] =
-        await Promise.all([
-          apiClient.getRevenueOverview(period).catch(() => null),
-          apiClient.getTopProducts(10).catch(() => []),
-          analyticsApi.getTopVendors(period, 5).catch(() => []),
-          vendorApi.getPlatformStorageStatsAdmin().catch(() => null),
-        ]);
-
-      setRevenueStats(revenueData);
-      setTopProducts(Array.isArray(productsData) ? productsData : []);
-      setTopVendors(Array.isArray(vendorsData) ? vendorsData : []);
-      setStorageStats(storageData);
-    } catch (err) {
-      console.error("Failed to fetch studio analytics:", err);
-      toast.error("Failed to load store analytics data");
-    } finally {
-      setLoading(false);
-    }
-  };
+  const activeFilter = useMemo(
+    () => buildAnalyticsFilterParams(filterState),
+    [filterState],
+  );
+  const activeLabel = getActiveFilterLabel(filterState);
 
   useEffect(() => {
-    let isMounted = true;
+    let active = true;
 
-    queueMicrotask(() => {
-      if (isMounted) {
-        loadAnalyticsData();
+    const fetchAll = async () => {
+      try {
+        const [revenueData, productsData, vendorsData, storageData] =
+          await Promise.all([
+            adminApi.getRevenueOverview(activeFilter).catch(() => null),
+            adminApi.getTopProducts(10, activeFilter).catch(() => []),
+            analyticsApi.getTopVendors(activeFilter, 5).catch(() => []),
+            vendorApi.getPlatformStorageStatsAdmin().catch(() => null),
+          ]);
+
+        if (!active) return;
+
+        setRevenueStats(revenueData);
+        setTopProducts(Array.isArray(productsData) ? productsData : []);
+        setTopVendors(Array.isArray(vendorsData) ? vendorsData : []);
+        setStorageStats(storageData);
+      } catch (err) {
+        if (!active) return;
+        console.error("Failed to fetch studio analytics:", err);
+        toast.error("Failed to load store analytics data");
+      } finally {
+        if (active) setLoading(false);
       }
-    });
+    };
+
+    fetchAll();
 
     return () => {
-      isMounted = false;
+      active = false;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [period]);
+  }, [activeFilter]);
 
-  const totalPeriodRevenue =
-    revenueStats?.data?.reduce((acc, curr) => acc + (curr.revenue || 0), 0) ||
-    0;
+  const handleFilterChange = (next: AdminDateFilterState) => {
+    setLoading(true);
+    setFilterState(next);
+  };
 
+  const financial = revenueStats?.financial;
   const heavyVendors = storageStats?.topHeavyVendors || [];
   const totalVendorBytes = storageStats?.totalVendorStorageBytes || 0;
+  const totalUnitsSold = topProducts.reduce(
+    (sum, item) => sum + Number(item.unitsSold ?? 0),
+    0,
+  );
 
   return (
     <div className="flex flex-col gap-8 font-sans pb-12 text-[#151413]">
       {/* Header & Controls */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4">
         <div>
           <span className="text-xs font-bold tracking-[0.15em] uppercase text-[#C4956A]">
             REPORTS &amp; INSIGHTS
@@ -96,30 +109,16 @@ export default function AdminAnalyticsPage() {
             Analytics &amp; Performance
           </h1>
           <p className="text-sm text-[#76726E] mt-1">
-            Deep dive into revenue trends, top performing vendors, platform
-            storage, and catalog sales.
+            Deep dive into platform revenue, service fee caps, vendor sales,
+            storage usage, and catalog performance.
           </p>
         </div>
 
-        {/* Timeframe Selector */}
-        <div className="flex items-center gap-2 bg-white p-1.5 border border-[#EAE8E4] rounded-lg shadow-xs self-start sm:self-auto">
-          <LuCalendar className="w-4 h-4 text-[#C4956A] ml-2 shrink-0" />
-          <div className="flex items-center gap-1">
-            {(["weekly", "monthly", "yearly"] as const).map((p) => (
-              <button
-                key={p}
-                onClick={() => setPeriod(p)}
-                className={`px-3 py-1.5 rounded-md text-[11px] font-bold uppercase tracking-wider transition-colors cursor-pointer ${
-                  period === p
-                    ? "bg-[#151413] text-white"
-                    : "text-[#76726E] hover:text-[#151413] hover:bg-[#FAF9F6]"
-                }`}
-              >
-                {p}
-              </button>
-            ))}
-          </div>
-        </div>
+        <AdminDateFilterBar
+          value={filterState}
+          onChange={handleFilterChange}
+          className="bg-white p-2 border border-[#EAE8E4] rounded-lg shadow-xs self-start xl:self-auto"
+        />
       </div>
 
       {loading ? (
@@ -131,11 +130,34 @@ export default function AdminAnalyticsPage() {
         <>
           {/* Summary Metric Cards */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            {/* Total Period Revenue */}
+            {/* Net Platform Profit */}
+            <div className="bg-[#151413] text-white p-6 rounded-lg border border-[#2A2725] shadow-xs flex flex-col justify-between gap-4">
+              <div className="flex justify-between items-start">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-[#A39E98]">
+                  Net Platform Profit ({activeLabel})
+                </span>
+                <div className="p-2 bg-[#2A2725] text-[#C4956A] rounded-md">
+                  <LuTrendingUp className="w-4 h-4" />
+                </div>
+              </div>
+              <div>
+                <h3 className="text-2xl font-bold font-heading text-[#C4956A]">
+                  ₦{Number(financial?.netPlatformProfit ?? 0).toLocaleString()}
+                </h3>
+                <p className="text-[11px] text-[#A39E98] mt-1">
+                  Gross Platform Rev: ₦
+                  {Number(
+                    financial?.totalPlatformRevenue ?? 0,
+                  ).toLocaleString()}
+                </p>
+              </div>
+            </div>
+
+            {/* Vendor Sales Volume */}
             <div className="bg-white p-6 rounded-lg border border-[#EAE8E4] shadow-xs flex flex-col justify-between gap-4">
               <div className="flex justify-between items-start">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-[#76726E]">
-                  Total Revenue ({period})
+                  Vendor Sales ({activeLabel})
                 </span>
                 <div className="p-2 bg-[#FAF5EF] text-[#C4956A] rounded-md">
                   <LuDollarSign className="w-4 h-4" />
@@ -143,18 +165,19 @@ export default function AdminAnalyticsPage() {
               </div>
               <div>
                 <h3 className="text-2xl font-bold font-heading text-[#151413]">
-                  ₦{totalPeriodRevenue.toLocaleString()}
+                  ₦{Number(financial?.vendorSales ?? 0).toLocaleString()}
                 </h3>
-                <p className="text-[11px] text-[#76726E] mt-1 flex items-center gap-1">
-                  <LuTrendingUp className="w-3.5 h-3.5 text-emerald-600" />
-                  {revenueStats?.comparedToPreviousPeriodPercentage
-                    ? `${revenueStats.comparedToPreviousPeriodPercentage}% vs previous period`
-                    : "Revenue calculated across period"}
+                <p className="text-[11px] text-[#76726E] mt-1">
+                  Service Fees: ₦
+                  {Number(financial?.orderServiceFees ?? 0).toLocaleString()}
+                  {financial?.platformFeeCapNaira
+                    ? ` (cap ₦${financial.platformFeeCapNaira.toLocaleString()})`
+                    : ""}
                 </p>
               </div>
             </div>
 
-            {/* Total Sales Volume */}
+            {/* Top Product Volume */}
             <div className="bg-white p-6 rounded-lg border border-[#EAE8E4] shadow-xs flex flex-col justify-between gap-4">
               <div className="flex justify-between items-start">
                 <span className="text-[10px] font-bold uppercase tracking-wider text-[#76726E]">
@@ -166,34 +189,11 @@ export default function AdminAnalyticsPage() {
               </div>
               <div>
                 <h3 className="text-2xl font-bold font-heading text-[#151413]">
-                  {topProducts.reduce(
-                    (sum, item) => sum + (item.totalSales || 0),
-                    0,
-                  )}{" "}
-                  Units
+                  {totalUnitsSold.toLocaleString()} Units
                 </h3>
                 <p className="text-[11px] text-[#76726E] mt-1">
-                  Total units sold among top products
-                </p>
-              </div>
-            </div>
-
-            {/* Total Tracked Data Points */}
-            <div className="bg-white p-6 rounded-lg border border-[#EAE8E4] shadow-xs flex flex-col justify-between gap-4">
-              <div className="flex justify-between items-start">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-[#76726E]">
-                  Reporting Data Points
-                </span>
-                <div className="p-2 bg-[#FAF5EF] text-[#C4956A] rounded-md">
-                  <LuCalendar className="w-4 h-4" />
-                </div>
-              </div>
-              <div>
-                <h3 className="text-2xl font-bold font-heading text-[#151413]">
-                  {revenueStats?.data?.length || 0} Points
-                </h3>
-                <p className="text-[11px] text-[#76726E] mt-1">
-                  Interval points recorded
+                  Subscriptions: ₦
+                  {Number(financial?.subscriptionRevenue ?? 0).toLocaleString()}
                 </p>
               </div>
             </div>
@@ -228,11 +228,11 @@ export default function AdminAnalyticsPage() {
               <div>
                 <h3 className="font-heading text-sm font-bold uppercase tracking-wider text-[#151413] flex items-center gap-2">
                   <LuStore className="w-4 h-4 text-[#C4956A]" /> Top Performing
-                  Vendors ({period})
+                  Vendors ({activeLabel})
                 </h3>
                 <p className="text-xs text-[#76726E] mt-0.5">
-                  Storefronts ranked by gross paid order volume for the selected
-                  period
+                  Storefronts ranked by paid vendor sales for the selected
+                  window
                 </p>
               </div>
 
@@ -246,7 +246,7 @@ export default function AdminAnalyticsPage() {
 
             {topVendors.length === 0 ? (
               <div className="py-10 text-center text-xs text-[#76726E] bg-[#FAF9F6] rounded-md">
-                No paid vendor orders recorded for this {period} period.
+                No paid vendor orders recorded for this window.
               </div>
             ) : (
               <div className="overflow-x-auto">
@@ -256,8 +256,8 @@ export default function AdminAnalyticsPage() {
                       <th className="py-2.5 px-4">RANK / VENDOR</th>
                       <th className="py-2.5 px-4">ORDERS</th>
                       <th className="py-2.5 px-4">VENDOR PAYOUT</th>
-                      <th className="py-2.5 px-4">PLATFORM FEE</th>
-                      <th className="py-2.5 px-4 text-right">GROSS SALES</th>
+                      <th className="py-2.5 px-4">SERVICE FEE</th>
+                      <th className="py-2.5 px-4 text-right">VENDOR SALES</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#EAE8E4] text-xs">
@@ -298,7 +298,10 @@ export default function AdminAnalyticsPage() {
                           ).toLocaleString()}
                         </td>
                         <td className="py-3 px-4 text-right font-bold text-[#151413]">
-                          ₦{Number(vendor.grossSales || 0).toLocaleString()}
+                          ₦
+                          {Number(
+                            vendor.vendorSales ?? vendor.grossSales ?? 0,
+                          ).toLocaleString()}
                         </td>
                       </tr>
                     ))}
@@ -392,17 +395,17 @@ export default function AdminAnalyticsPage() {
             <div className="pb-3 border-b border-[#EAE8E4] flex justify-between items-center">
               <div>
                 <h3 className="font-heading text-sm font-bold uppercase tracking-wider text-[#151413]">
-                  Top Performing Catalog Products
+                  Top Performing Catalog Products ({activeLabel})
                 </h3>
                 <p className="text-xs text-[#76726E] mt-0.5">
-                  Products with highest volume sales performance
+                  Products with highest paid sales volume in this window
                 </p>
               </div>
             </div>
 
             {topProducts.length === 0 ? (
               <div className="py-12 text-center text-xs text-[#76726E] bg-[#FAF9F6] rounded-md">
-                No sales data recorded yet.
+                No paid product sales recorded for this window.
               </div>
             ) : (
               <div className="overflow-x-auto">
@@ -412,9 +415,8 @@ export default function AdminAnalyticsPage() {
                       <th className="py-2.5 px-4">PRODUCT</th>
                       <th className="py-2.5 px-4">CATEGORY</th>
                       <th className="py-2.5 px-4">UNIT PRICE</th>
-                      <th className="py-2.5 px-4 text-right">
-                        TOTAL UNITS SOLD
-                      </th>
+                      <th className="py-2.5 px-4">UNITS SOLD</th>
+                      <th className="py-2.5 px-4 text-right">TOTAL SALES</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#EAE8E4] text-xs">
@@ -433,8 +435,11 @@ export default function AdminAnalyticsPage() {
                         <td className="py-3 px-4 font-bold text-[#151413]">
                           ₦{Number(prod.price || 0).toLocaleString()}
                         </td>
+                        <td className="py-3 px-4 font-semibold text-[#151413]">
+                          {Number(prod.unitsSold ?? 0).toLocaleString()} Units
+                        </td>
                         <td className="py-3 px-4 text-right font-bold text-[#C4956A]">
-                          {prod.totalSales || 0} Units
+                          ₦{Number(prod.totalSales || 0).toLocaleString()}
                         </td>
                       </tr>
                     ))}

@@ -1,4 +1,4 @@
-export function formatBytes(bytes?: number | null): string {
+export function formatBytes(bytes?: number | string | null): string {
   const value = Number(bytes || 0);
   if (value <= 0) return "0 B";
 

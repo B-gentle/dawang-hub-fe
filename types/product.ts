@@ -11,6 +11,7 @@ export interface ProductVendorSummary {
   id: string;
   storeName: string;
   slug?: string;
+  platformCommissionPercent?: number;
 }
 
 export interface Product {

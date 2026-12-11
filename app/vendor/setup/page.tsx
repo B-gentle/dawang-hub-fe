@@ -1,7 +1,7 @@
 "use client";
 
-import { useState, useCallback, useEffect } from "react";
-import { useRouter } from "next/navigation";
+import { Suspense, useState, useCallback, useEffect } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import {
   LuStore,
@@ -27,6 +27,7 @@ import { BankAccountVerifier } from "@/components/vendor/BankAccountVerifier";
 import { VendorPlanCheckout } from "@/components/vendor/VendorPlanCheckout";
 import HeroMediaConfigurator from "@/components/vendor/HeroMediaConfigurator";
 import ImageDropzoneUploader from "@/components/ui/ImageDropzoneUploader";
+import Loading from "@/app/loading";
 
 const DRAFT_STORAGE_KEY = "dawang_vendor_setup_draft_v2";
 
@@ -99,12 +100,19 @@ const INITIAL_FORM_DATA: StoreSetupFormData = {
   accountNumber: "",
 };
 
-export default function StoreSetupPage() {
+function StoreSetupContent() {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const planFromUrl = searchParams.get("plan");
   const [checkingVendorStatus, setCheckingVendorStatus] = useState(true);
 
   const [step, setStep] = useState<1 | 2>(1);
-  const [selectedPlanId, setSelectedPlanId] = useState<string>("yearly");
+  const [selectedPlanId, setSelectedPlanId] = useState<string>(
+    planFromUrl || "yearly",
+  );
+  const [syncedPlanFromUrl, setSyncedPlanFromUrl] = useState<string | null>(
+    planFromUrl,
+  );
   const [submitting, setSubmitting] = useState(false);
   const [mobilePreviewOpen, setMobilePreviewOpen] = useState(false);
   const [termsAccepted, setTermsAccepted] = useState(false);
@@ -133,6 +141,13 @@ export default function StoreSetupPage() {
     }
     return INITIAL_FORM_DATA;
   });
+
+  if (planFromUrl !== syncedPlanFromUrl) {
+    setSyncedPlanFromUrl(planFromUrl);
+    if (planFromUrl) {
+      setSelectedPlanId(planFromUrl);
+    }
+  }
 
   // Safeguard: redirect users who already own a vendor account to /vendor/dashboard
   useEffect(() => {
@@ -274,7 +289,7 @@ export default function StoreSetupPage() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  const handlePayAndLaunch = async () => {
+  const handlePayAndLaunch = async (promoCode?: string) => {
     if (!termsAccepted) {
       toast.error(
         "You must accept the Terms & Conditions and Privacy Policy before proceeding",
@@ -320,7 +335,14 @@ export default function StoreSetupPage() {
         reason: "VENDOR_SETUP",
         planId: selectedPlanId,
         draftId,
+        ...(promoCode?.trim() ? { promoCode: promoCode.trim() } : {}),
       });
+
+      if (res.bypassedGateway) {
+        toast.success(res.message || "Subscription activated with promo code");
+        router.push("/vendor/dashboard");
+        return;
+      }
 
       if (res.checkoutUrl) {
         window.location.href = res.checkoutUrl;
@@ -813,8 +835,8 @@ export default function StoreSetupPage() {
                   >
                     Privacy Policy
                   </Link>
-                  , including the 2% platform service fee and 24-hour delivery
-                  escrow release rules.{" "}
+                  , including the plan-based customer service fee (capped per
+                  order at checkout) and 24-hour delivery escrow release rules.{" "}
                   <strong className="text-rose-600">*</strong>
                 </span>
               </label>
@@ -943,5 +965,13 @@ export default function StoreSetupPage() {
         />
       )}
     </div>
+  );
+}
+
+export default function StoreSetupPage() {
+  return (
+    <Suspense fallback={<Loading />}>
+      <StoreSetupContent />
+    </Suspense>
   );
 }

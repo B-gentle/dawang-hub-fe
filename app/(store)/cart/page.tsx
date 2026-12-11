@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import {
@@ -16,6 +16,12 @@ import {
 } from "react-icons/fi";
 import { useCart } from "@/context/CartContext";
 import { groupCartItemsByVendor } from "@/lib/utils/cart-grouping";
+import { systemConfigApi } from "@/lib/api/system-config-api";
+import {
+  DEFAULT_PLATFORM_FEE_CAP_NAIRA,
+  formatServiceFeeSummaryLabel,
+  sumCartPlatformFees,
+} from "@/lib/utils/platform-service-fee";
 
 const CartPage = () => {
   const {
@@ -30,6 +36,40 @@ const CartPage = () => {
 
   const vendorGroups = useMemo(() => groupCartItemsByVendor(cart), [cart]);
   const isMultiVendor = vendorGroups.length > 1;
+  const [platformFeeCapNaira, setPlatformFeeCapNaira] = useState<number>(
+    DEFAULT_PLATFORM_FEE_CAP_NAIRA,
+  );
+
+  useEffect(() => {
+    let active = true;
+    systemConfigApi
+      .getPublicConfig()
+      .then((cfg) => {
+        if (!active) return;
+        const cap = cfg.platformFeeCapNaira;
+        setPlatformFeeCapNaira(
+          cap === null || cap === undefined
+            ? DEFAULT_PLATFORM_FEE_CAP_NAIRA
+            : Number(cap),
+        );
+      })
+      .catch(() => null);
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const platformFeeTotal = useMemo(
+    () => sumCartPlatformFees(vendorGroups, platformFeeCapNaira),
+    [vendorGroups, platformFeeCapNaira],
+  );
+
+  const serviceFeeLabel = useMemo(
+    () => formatServiceFeeSummaryLabel(vendorGroups),
+    [vendorGroups],
+  );
+
+  const estimatedCheckoutSubtotal = subtotal + platformFeeTotal;
 
   return (
     <div className="min-h-screen bg-white font-sans text-[#151413]">
@@ -327,6 +367,14 @@ const CartPage = () => {
                     ₦{subtotal.toLocaleString()}
                   </span>
                 </div>
+                {platformFeeTotal > 0 && (
+                  <div className="flex justify-between gap-3 text-[#76726E]">
+                    <span className="leading-snug">{serviceFeeLabel}</span>
+                    <span className="font-bold text-[#151413] shrink-0">
+                      ₦{platformFeeTotal.toLocaleString()}
+                    </span>
+                  </div>
+                )}
                 <div className="flex justify-between text-[#76726E]">
                   <span>Shipping</span>
                   <span className="font-medium text-[#151413]">
@@ -337,10 +385,10 @@ const CartPage = () => {
 
               <div className="pt-3 border-t border-[#EAE8E4] flex justify-between items-baseline">
                 <span className="font-bold text-xs uppercase tracking-wider text-[#151413]">
-                  Subtotal
+                  Estimated Total (excl. shipping)
                 </span>
                 <span className="font-bold text-xl text-[#151413]">
-                  ₦{subtotal.toLocaleString()}
+                  ₦{estimatedCheckoutSubtotal.toLocaleString()}
                 </span>
               </div>
 

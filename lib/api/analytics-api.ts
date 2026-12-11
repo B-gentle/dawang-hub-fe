@@ -1,23 +1,19 @@
 import { fetcher } from "./fetcher";
+import {
+  AnalyticsFilterParams,
+  DashboardPeriod,
+  RevenueOverviewResponse,
+  TopProductItem,
+  buildAnalyticsQueryString,
+} from "./admin-api";
 
-export interface RevenueDataPoint {
-  label: string;
-  revenue: number;
-}
-
-export interface RevenueOverviewResponse {
-  period: "weekly" | "monthly" | "yearly";
-  comparedToPreviousPeriodPercentage: number;
-  data: RevenueDataPoint[];
-}
-
-export interface TopProductItem {
-  id: string;
-  name: string;
-  category: string;
-  price: number;
-  totalSales: number;
-}
+export type {
+  AnalyticsFilterParams,
+  DashboardPeriod,
+  RevenueDataPoint,
+  RevenueOverviewResponse,
+  TopProductItem,
+} from "./admin-api";
 
 export interface TopVendorItem {
   id: string;
@@ -25,25 +21,34 @@ export interface TopVendorItem {
   slug: string;
   logoUrl: string | null;
   orderCount: number;
-  grossSales: number;
+  vendorSales: number;
   vendorEarnings: number;
   platformFeeEarned: number;
+  /** @deprecated Legacy alias */
+  grossSales?: number;
 }
 
 export const analyticsApi = {
-  getRevenueOverview: (period: "weekly" | "monthly" | "yearly" = "monthly") =>
+  getRevenueOverview: (
+    filter: AnalyticsFilterParams | DashboardPeriod = "monthly",
+  ) =>
     fetcher<RevenueOverviewResponse>(
-      `/admin/analytics/revenue-overview?period=${period}`,
+      `/admin/analytics/revenue-overview${buildAnalyticsQueryString(filter)}`,
     ),
 
-  getTopProducts: (limit = 10) =>
-    fetcher<TopProductItem[]>(`/admin/analytics/top-products?limit=${limit}`),
+  getTopProducts: (
+    limit = 10,
+    filter?: AnalyticsFilterParams | DashboardPeriod,
+  ) =>
+    fetcher<TopProductItem[]>(
+      `/admin/analytics/top-products${buildAnalyticsQueryString(filter, { limit })}`,
+    ),
 
   getTopVendors: (
-    period: "weekly" | "monthly" | "yearly" = "monthly",
+    filter: AnalyticsFilterParams | DashboardPeriod = "monthly",
     limit = 5,
   ) =>
     fetcher<TopVendorItem[]>(
-      `/admin/analytics/top-vendors?period=${period}&limit=${limit}`,
+      `/admin/analytics/top-vendors${buildAnalyticsQueryString(filter, { limit })}`,
     ),
 };

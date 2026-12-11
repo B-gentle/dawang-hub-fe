@@ -20,6 +20,8 @@ import {
   VendorDashboardStats,
   VendorProfile,
 } from "@/lib/api/vendor-api";
+import { VendorQuotaUsage } from "@/components/vendor/VendorQuotaUsage";
+import { formatProductUsage } from "@/lib/utils/plan-quota";
 
 interface SubscriptionSummary {
   planLabel: string;
@@ -31,23 +33,21 @@ interface SubscriptionSummary {
 
 function buildSubscriptionSummary(
   store: VendorProfile | null,
+  stats: VendorDashboardStats | null,
 ): SubscriptionSummary | null {
-  if (!store) return null;
+  if (!store && !stats) return null;
 
-  const expiresAt = store.planExpiresAt;
+  const expiresAt = stats?.planExpiresAt || store?.planExpiresAt;
   const expiryMs = expiresAt ? new Date(expiresAt).getTime() : null;
   const now = Date.now();
 
   const daysRemaining =
-    typeof store.daysRemaining === "number"
-      ? store.daysRemaining
-      : expiryMs !== null && !Number.isNaN(expiryMs)
-        ? Math.ceil((expiryMs - now) / (24 * 60 * 60 * 1000))
-        : null;
+    expiryMs !== null && !Number.isNaN(expiryMs)
+      ? Math.ceil((expiryMs - now) / (24 * 60 * 60 * 1000))
+      : null;
 
   const isExpired =
-    store.status === "EXPIRED" ||
-    Boolean(store.isExpired) ||
+    store?.status === "EXPIRED" ||
     (expiryMs !== null && !Number.isNaN(expiryMs) && expiryMs <= now);
 
   const isExpiringSoon =
@@ -63,7 +63,7 @@ function buildSubscriptionSummary(
       : null;
 
   return {
-    planLabel: store.planName || store.planId || "Standard",
+    planLabel: stats?.planName || stats?.planId || store?.planId || "Standard",
     formattedExpiry,
     daysRemaining,
     isExpired,
@@ -91,7 +91,9 @@ export default function VendorOverviewPage() {
         if (!active) return;
         setStats(dashboardStats);
         setStore(vendorProfile);
-        setSubscription(buildSubscriptionSummary(vendorProfile));
+        setSubscription(
+          buildSubscriptionSummary(vendorProfile, dashboardStats),
+        );
       })
       .catch((err) => {
         if (active) setError(err.message);
@@ -230,6 +232,8 @@ export default function VendorOverviewPage() {
           </div>
         )}
 
+      {stats && <VendorQuotaUsage stats={stats} />}
+
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="bg-white p-6 rounded-xl border border-[#EAE8E4]">
           <div className="flex items-center justify-between text-[#76726E] text-xs font-bold uppercase tracking-wider">
@@ -274,6 +278,11 @@ export default function VendorOverviewPage() {
             <LuPackage className="w-4 h-4 text-[#C4956A]" />
           </div>
           <p className="mt-3 text-2xl font-bold">{stats?.totalProducts ?? 0}</p>
+          <p className="mt-1 text-[11px] font-semibold text-[#76726E]">
+            {stats
+              ? `${formatProductUsage(stats.totalProducts, stats.maxProducts)} on this plan`
+              : "Usage loads with your store"}
+          </p>
           <Link
             href="/vendor/dashboard/products?action=add"
             className="mt-2 inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-[#C4956A] hover:underline"

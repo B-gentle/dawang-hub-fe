@@ -19,12 +19,16 @@ export interface InitializeMonnifyPayload {
   checkoutGroupId?: string;
   planId?: string;
   draftId?: string;
+  promoCode?: string;
 }
 
 export interface InitializeMonnifyResponse {
-  checkoutUrl: string;
-  transactionReference: string;
-  paymentReference: string;
+  checkoutUrl?: string;
+  transactionReference?: string;
+  paymentReference?: string;
+  bypassedGateway?: boolean;
+  message?: string;
+  vendor?: Record<string, unknown>;
 }
 
 export interface VerifyMonnifyResponse {

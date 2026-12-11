@@ -28,6 +28,13 @@ import {
   AdminRevealedKycResponse,
 } from "@/lib/api/vendor-api";
 import { formatBytes } from "@/lib/utils/format-bytes";
+import {
+  formatProductUsage,
+  formatStorageUsage,
+  quotaBarClass,
+  quotaPercent,
+} from "@/lib/utils/plan-quota";
+import { formatShortDateNg } from "@/lib/utils/date";
 
 const STATUS_TABS = [
   "ALL",
@@ -49,17 +56,6 @@ interface VendorWithComputedMeta extends AdminVendorSummary {
     isExpiringSoon: boolean;
     hasDurationMismatch: boolean;
   };
-}
-
-function formatShortDate(dateStr?: string | null): string {
-  if (!dateStr) return "N/A";
-  const d = new Date(dateStr);
-  if (Number.isNaN(d.getTime())) return "Invalid date";
-  return d.toLocaleDateString("en-NG", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
 }
 
 function enrichVendor(
@@ -112,9 +108,9 @@ function enrichVendor(
     ...vendor,
     _subMeta: {
       hasExpiry,
-      formattedCreatedDate: formatShortDate(vendor.createdAt),
+      formattedCreatedDate: formatShortDateNg(vendor.createdAt),
       formattedExpiryDate: hasExpiry
-        ? formatShortDate(expiresAt)
+        ? formatShortDateNg(expiresAt)
         : "No expiry set",
       daysRemaining,
       totalSpanDays,
@@ -570,7 +566,10 @@ function AdminVendorsContent() {
                             className="inline-flex items-center gap-1 hover:text-[#151413] font-semibold"
                           >
                             <FiPackage className="w-3.5 h-3.5 text-[#C4956A]" />
-                            {vendor.productCount ?? 0}
+                            {formatProductUsage(
+                              vendor.productCount,
+                              vendor.maxProducts,
+                            )}
                           </Link>
                           <Link
                             href={`/admin/orders?vendorId=${vendor.id}`}
@@ -585,7 +584,10 @@ function AdminVendorsContent() {
                       <td className="py-4 px-4">
                         <span className="inline-flex items-center gap-1.5 font-mono font-semibold text-[#151413] bg-[#FAF9F6] border border-[#EAE8E4] px-2.5 py-1 rounded-md text-[11px]">
                           <FiHardDrive className="w-3 h-3 text-[#C4956A]" />
-                          {formatBytes(vendor.storageUsedBytes)}
+                          {formatStorageUsage(
+                            vendor.storageUsedBytes,
+                            vendor.maxStorageBytes,
+                          )}
                         </span>
                       </td>
 
@@ -737,15 +739,81 @@ function AdminVendorsContent() {
                 )}
               </div>
 
-              {/* Media Storage Usage */}
-              <div className="flex items-center justify-between bg-[#FAF9F6] p-3.5 rounded-md border border-[#EAE8E4]">
-                <span className="text-xs font-bold text-[#76726E] flex items-center gap-1.5">
-                  <FiHardDrive className="w-3.5 h-3.5 text-[#C4956A]" /> Media
-                  Storage Used
+              {/* Product & storage quotas */}
+              <div className="bg-[#FAF9F6] p-3.5 rounded-md border border-[#EAE8E4] flex flex-col gap-3 text-xs">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-[#76726E]">
+                  Plan quotas
                 </span>
-                <span className="font-mono text-xs font-bold text-[#151413]">
-                  {formatBytes(selectedVendor.storageUsedBytes)}
-                </span>
+                <div className="flex flex-col gap-1.5">
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="font-bold text-[#76726E] flex items-center gap-1.5">
+                      <FiPackage className="w-3.5 h-3.5 text-[#C4956A]" />
+                      Products
+                    </span>
+                    <span className="font-bold text-[#151413]">
+                      {formatProductUsage(
+                        selectedVendor.productCount,
+                        selectedVendor.maxProducts,
+                      )}
+                    </span>
+                  </div>
+                  {quotaPercent(
+                    selectedVendor.productCount,
+                    selectedVendor.maxProducts,
+                  ) !== null && (
+                    <div className="h-1.5 rounded-full bg-[#EAE8E4] overflow-hidden">
+                      <div
+                        className={`h-full ${quotaBarClass(
+                          quotaPercent(
+                            selectedVendor.productCount,
+                            selectedVendor.maxProducts,
+                          ),
+                        )}`}
+                        style={{
+                          width: `${quotaPercent(
+                            selectedVendor.productCount,
+                            selectedVendor.maxProducts,
+                          )}%`,
+                        }}
+                      />
+                    </div>
+                  )}
+                </div>
+                <div className="flex flex-col gap-1.5 pt-2 border-t border-[#EAE8E4]">
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="font-bold text-[#76726E] flex items-center gap-1.5">
+                      <FiHardDrive className="w-3.5 h-3.5 text-[#C4956A]" />
+                      Media storage
+                    </span>
+                    <span className="font-mono font-bold text-[#151413]">
+                      {formatStorageUsage(
+                        selectedVendor.storageUsedBytes,
+                        selectedVendor.maxStorageBytes,
+                      )}
+                    </span>
+                  </div>
+                  {quotaPercent(
+                    selectedVendor.storageUsedBytes,
+                    selectedVendor.maxStorageBytes,
+                  ) !== null && (
+                    <div className="h-1.5 rounded-full bg-[#EAE8E4] overflow-hidden">
+                      <div
+                        className={`h-full ${quotaBarClass(
+                          quotaPercent(
+                            selectedVendor.storageUsedBytes,
+                            selectedVendor.maxStorageBytes,
+                          ),
+                        )}`}
+                        style={{
+                          width: `${quotaPercent(
+                            selectedVendor.storageUsedBytes,
+                            selectedVendor.maxStorageBytes,
+                          )}%`,
+                        }}
+                      />
+                    </div>
+                  )}
+                </div>
               </div>
 
               {/* Balances */}

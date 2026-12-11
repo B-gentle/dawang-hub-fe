@@ -16,6 +16,7 @@ import {
   LuArrowUpRight,
   LuClock,
   LuCircleCheck,
+  LuDownload,
 } from "react-icons/lu";
 import { toast } from "sonner";
 import {
@@ -23,14 +24,31 @@ import {
   PlatformTransactionTab,
   PlatformTransactionsResponse,
 } from "@/lib/api/vendor-api";
+import {
+  AdminDateFilterState,
+  DEFAULT_ADMIN_DATE_FILTER,
+  hasCustomDateRange,
+} from "@/lib/utils/admin-date-filter";
+import AdminDateFilterBar from "@/components/admin/AdminDateFilterBar";
 
 const TABS: Array<{ key: PlatformTransactionTab; label: string }> = [
   { key: "ALL", label: "All Paid Orders" },
   { key: "ESCROW", label: "In Escrow" },
   { key: "RELEASED", label: "Released Earnings" },
   { key: "DISPUTED", label: "Disputed" },
+  { key: "SUBSCRIPTIONS", label: "Subscriptions" },
   { key: "WITHDRAWALS", label: "Vendor Payouts" },
 ];
+
+function escapeCsvCell(
+  value: string | number | boolean | null | undefined,
+): string {
+  const str = value === null || value === undefined ? "" : String(value);
+  if (str.includes(",") || str.includes('"') || str.includes("\n")) {
+    return `"${str.replace(/"/g, '""')}"`;
+  }
+  return str;
+}
 
 function AdminPlatformTransactionsContent() {
   const searchParams = useSearchParams();
@@ -39,6 +57,7 @@ function AdminPlatformTransactionsContent() {
   const [data, setData] = useState<PlatformTransactionsResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [fetching, setFetching] = useState(false);
+  const [exportingCsv, setExportingCsv] = useState(false);
   const [syncingWithdrawalId, setSyncingWithdrawalId] = useState<string | null>(
     null,
   );
@@ -47,6 +66,9 @@ function AdminPlatformTransactionsContent() {
   const [page, setPage] = useState(1);
   const [searchInput, setSearchInput] = useState("");
   const [appliedSearch, setAppliedSearch] = useState("");
+  const [dateFilter, setDateFilter] = useState<AdminDateFilterState>(
+    DEFAULT_ADMIN_DATE_FILTER,
+  );
   const [vendorFilter, setVendorFilter] = useState<string | undefined>(
     initialVendorId,
   );
@@ -58,6 +80,8 @@ function AdminPlatformTransactionsContent() {
         tab: PlatformTransactionTab;
         search: string;
         vendorId?: string;
+        startDate?: string;
+        endDate?: string;
       },
       initial = false,
     ) => {
@@ -73,6 +97,8 @@ function AdminPlatformTransactionsContent() {
           tab: params.tab,
           search: params.search,
           vendorId: params.vendorId,
+          startDate: params.startDate || undefined,
+          endDate: params.endDate || undefined,
         });
         setData(res);
       } catch (err) {
@@ -113,6 +139,8 @@ function AdminPlatformTransactionsContent() {
       tab: nextTab,
       search: appliedSearch,
       vendorId: vendorFilter,
+      startDate: dateFilter.startDate,
+      endDate: dateFilter.endDate,
     });
   };
 
@@ -125,12 +153,28 @@ function AdminPlatformTransactionsContent() {
       tab,
       search: searchInput,
       vendorId: vendorFilter,
+      startDate: dateFilter.startDate,
+      endDate: dateFilter.endDate,
+    });
+  };
+
+  const handleDateFilterChange = (next: AdminDateFilterState) => {
+    setDateFilter(next);
+    setPage(1);
+    loadTransactions({
+      page: 1,
+      tab,
+      search: appliedSearch,
+      vendorId: vendorFilter,
+      startDate: next.startDate,
+      endDate: next.endDate,
     });
   };
 
   const handleClearFilters = () => {
     setSearchInput("");
     setAppliedSearch("");
+    setDateFilter(DEFAULT_ADMIN_DATE_FILTER);
     setVendorFilter(undefined);
     setPage(1);
     loadTransactions({
@@ -138,6 +182,8 @@ function AdminPlatformTransactionsContent() {
       tab,
       search: "",
       vendorId: undefined,
+      startDate: "",
+      endDate: "",
     });
   };
 
@@ -148,6 +194,8 @@ function AdminPlatformTransactionsContent() {
       tab,
       search: appliedSearch,
       vendorId: vendorFilter,
+      startDate: dateFilter.startDate,
+      endDate: dateFilter.endDate,
     });
   };
 
@@ -173,6 +221,8 @@ function AdminPlatformTransactionsContent() {
         tab,
         search: appliedSearch,
         vendorId: vendorFilter,
+        startDate: dateFilter.startDate,
+        endDate: dateFilter.endDate,
       });
     } catch (err) {
       toast.error(
@@ -185,10 +235,186 @@ function AdminPlatformTransactionsContent() {
     }
   };
 
+  const handleExportCsv = async () => {
+    try {
+      setExportingCsv(true);
+      const exportRes = await vendorApi.getPlatformTransactionsAdmin({
+        page: 1,
+        limit: 1000,
+        tab,
+        search: appliedSearch,
+        vendorId: vendorFilter,
+        startDate: dateFilter.startDate || undefined,
+        endDate: dateFilter.endDate || undefined,
+      });
+
+      const items = exportRes.items || [];
+      if (items.length === 0) {
+        toast.info("No records available to export for the current filter.");
+        return;
+      }
+
+      let headers: string[] = [];
+      let rows: Array<Array<string | number | boolean | null | undefined>> = [];
+
+      if (tab === "WITHDRAWALS") {
+        headers = [
+          "Reference",
+          "Vendor",
+          "Bank Name",
+          "Account Number",
+          "Account Name",
+          "Amount (NGN)",
+          "Status",
+          "Failure Reason",
+          "Created At",
+        ];
+        rows = items
+          .filter((item) => item.type === "WITHDRAWAL")
+          .map((item) => [
+            item.reference,
+            item.vendorStoreName,
+            item.bankName,
+            item.accountNumber,
+            item.accountName,
+            item.amount,
+            item.status,
+            item.failureReason || "",
+            new Date(item.createdAt).toISOString(),
+          ]);
+      } else if (tab === "SUBSCRIPTIONS") {
+        headers = [
+          "Reference",
+          "Vendor",
+          "Customer Email",
+          "Plan",
+          "Original Amount (NGN)",
+          "Discount (NGN)",
+          "Amount Paid (NGN)",
+          "Promo Code",
+          "Monnify Gateway Fee (NGN)",
+          "Net Profit (NGN)",
+          "Status",
+          "Created At",
+        ];
+        rows = items
+          .filter((item) => item.type === "SUBSCRIPTION")
+          .map((item) => [
+            item.reference,
+            item.vendorStoreName,
+            item.customerEmail || "",
+            item.planName || item.planId,
+            item.originalAmount,
+            item.discountAmount,
+            item.totalAmount,
+            item.promoCode || "",
+            item.monnifyGatewayFee,
+            item.netProfit,
+            item.status,
+            new Date(item.createdAt).toISOString(),
+          ]);
+      } else {
+        headers = [
+          "Order ID",
+          "Vendor",
+          "Customer Email",
+          "Subtotal (NGN)",
+          "Shipping Fee (NGN)",
+          "Customer Paid (NGN)",
+          "Vendor Payout (NGN)",
+          "Service Fee (NGN)",
+          "Fee Capped",
+          "Monnify Gateway Fee (NGN)",
+          "Net Profit (NGN)",
+          "Status",
+          "Created At",
+        ];
+        rows = items
+          .filter((item) => item.type === "ORDER")
+          .map((item) => {
+            const fee = Number(
+              item.platformFee ?? item.grossCommission2Percent ?? 0,
+            );
+            const gatewayFee = Number(
+              item.monnifyGatewayFee ?? item.monnifyFee15Percent ?? 0,
+            );
+            const net = Number(
+              item.netProfit ??
+                item.netPlatformProfit ??
+                item.netProfit05Percent ??
+                0,
+            );
+            return [
+              item.id,
+              item.vendorStoreName,
+              item.customerEmail || "",
+              item.subtotal ?? "",
+              item.shippingFee ?? "",
+              item.totalAmount,
+              item.vendorPayoutAmount,
+              fee,
+              item.platformFeeCapped ? "Yes" : "No",
+              gatewayFee,
+              net,
+              item.status,
+              new Date(item.createdAt).toISOString(),
+            ];
+          });
+      }
+
+      const csvContent = [
+        headers.map(escapeCsvCell).join(","),
+        ...rows.map((row) => row.map(escapeCsvCell).join(",")),
+      ].join("\n");
+
+      const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      const dateStamp = new Date().toISOString().slice(0, 10);
+      link.href = url;
+      link.download = `globexmall-${tab.toLowerCase()}-ledger-${dateStamp}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+
+      toast.success(`Exported ${rows.length} record(s) to CSV.`);
+    } catch (err) {
+      toast.error(
+        err instanceof Error ? err.message : "Failed to export ledger CSV",
+      );
+    } finally {
+      setExportingCsv(false);
+    }
+  };
+
   const summary = data?.summary;
-  const maxMonthlyCommission = Math.max(
+  const orderServiceFees = Number(
+    summary?.orderServiceFees ?? summary?.grossCommission2Percent ?? 0,
+  );
+  const subscriptionRevenue = Number(summary?.subscriptionRevenue ?? 0);
+  const totalPlatformRevenue = Number(
+    summary?.totalPlatformRevenue ?? orderServiceFees + subscriptionRevenue,
+  );
+  const monnifyGatewayFees = Number(
+    summary?.monnifyGatewayFees ?? summary?.monnifyFee15Percent ?? 0,
+  );
+  const netPlatformProfit = Number(
+    summary?.netPlatformProfit ?? summary?.netProfit05Percent ?? 0,
+  );
+  const vendorSales = Number(
+    summary?.vendorSales ?? summary?.productBaseGmv ?? 0,
+  );
+
+  const maxMonthlyFee = Math.max(
     1,
-    ...(data?.monthlyBreakdown || []).map((m) => m.grossCommission2Percent),
+    ...(data?.monthlyBreakdown || []).map((m) =>
+      Number(m.platformFeeEarned ?? m.grossCommission2Percent ?? 0),
+    ),
+  );
+
+  const hasActiveFilters = Boolean(
+    vendorFilter || appliedSearch || hasCustomDateRange(dateFilter),
   );
 
   return (
@@ -200,95 +426,111 @@ function AdminPlatformTransactionsContent() {
             PLATFORM TREASURY &amp; LEDGER
           </span>
           <h1 className="font-heading text-3xl font-bold text-[#151413] mt-1">
-            Transactions &amp; Commission Analytics
+            Transactions &amp; Financial Ledger
           </h1>
           <p className="text-sm text-[#76726E] mt-1">
-            Monitor platform-wide GMV, the 2% product markup split (1.5% Monnify
-            gateway fee vs. 0.5% net GlobexMall profit), escrow, and vendor
-            disbursements.
+            Monitor vendor sales, platform service fees
+            {summary?.platformFeeCapNaira
+              ? ` (capped at ₦${summary.platformFeeCapNaira.toLocaleString()}/order)`
+              : ""}
+            , storefront subscriptions, Monnify gateway fees, escrow, and vendor
+            payouts.
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={() =>
-            loadTransactions({
-              page,
-              tab,
-              search: appliedSearch,
-              vendorId: vendorFilter,
-            })
-          }
-          className="px-4 py-2.5 bg-white border border-[#EAE8E4] text-xs font-bold uppercase tracking-wider rounded-md hover:border-[#C4956A] flex items-center gap-2 cursor-pointer self-start sm:self-auto"
-        >
-          <LuRefreshCw
-            className={`w-3.5 h-3.5 ${fetching ? "animate-spin text-[#C4956A]" : ""}`}
-          />
-          Refresh Ledger
-        </button>
+        <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+          <button
+            type="button"
+            disabled={exportingCsv || loading}
+            onClick={handleExportCsv}
+            className="px-4 py-2.5 bg-white border border-[#EAE8E4] text-xs font-bold uppercase tracking-wider rounded-md hover:border-[#C4956A] flex items-center gap-2 cursor-pointer disabled:opacity-50"
+          >
+            <LuDownload className="w-3.5 h-3.5 text-[#C4956A]" />
+            {exportingCsv ? "Exporting..." : "Export CSV"}
+          </button>
+
+          <button
+            type="button"
+            onClick={() =>
+              loadTransactions({
+                page,
+                tab,
+                search: appliedSearch,
+                vendorId: vendorFilter,
+                startDate: dateFilter.startDate,
+                endDate: dateFilter.endDate,
+              })
+            }
+            className="px-4 py-2.5 bg-[#151413] text-white text-xs font-bold uppercase tracking-wider rounded-md hover:bg-[#2A2725] flex items-center gap-2 cursor-pointer"
+          >
+            <LuRefreshCw
+              className={`w-3.5 h-3.5 ${fetching ? "animate-spin text-[#C4956A]" : ""}`}
+            />
+            Refresh Ledger
+          </button>
+        </div>
       </div>
 
       {loading && !data ? (
         <div className="py-24 flex flex-col items-center justify-center gap-2 text-xs text-[#76726E]">
           <LuRefreshCw className="w-6 h-6 animate-spin text-[#C4956A]" />
-          Calculating platform revenue &amp; commission splits...
+          Calculating platform revenue &amp; fee splits...
         </div>
       ) : (
         <>
-          {/* Primary Commission & Net Profit Split Cards */}
+          {/* Primary Platform Revenue & Net Profit Cards */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <div className="bg-[#151413] text-white p-6 rounded-xl border border-[#2A2725] shadow-xs">
               <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-[#A39E98]">
-                <span>Net GlobexMall Profit (0.5%)</span>
+                <span>Net GlobexMall Profit</span>
                 <LuTrendingUp className="w-4 h-4 text-[#C4956A]" />
               </div>
               <p className="mt-3 text-3xl font-bold text-[#C4956A]">
-                ₦{Number(summary?.netProfit05Percent || 0).toLocaleString()}
+                ₦{netPlatformProfit.toLocaleString()}
               </p>
               <p className="mt-1.5 text-[11px] text-[#A39E98]">
-                25% share of total 2% product markup retained
+                Total Platform Rev (₦{totalPlatformRevenue.toLocaleString()}) −
+                Gateway Fees
               </p>
             </div>
 
             <div className="bg-white p-6 rounded-xl border border-[#EAE8E4] shadow-xs">
               <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-[#76726E]">
-                <span>Gross 2% Markup Charged</span>
+                <span>Platform Revenue</span>
                 <LuPercent className="w-4 h-4 text-[#C4956A]" />
               </div>
               <p className="mt-3 text-3xl font-bold text-[#151413]">
-                ₦
-                {Number(summary?.grossCommission2Percent || 0).toLocaleString()}
+                ₦{totalPlatformRevenue.toLocaleString()}
               </p>
               <p className="mt-1.5 text-[11px] text-[#76726E]">
-                Across {summary?.paidOrdersCount || 0} paid orders
+                Orders: ₦{orderServiceFees.toLocaleString()} • Subs: ₦
+                {subscriptionRevenue.toLocaleString()}
               </p>
             </div>
 
             <div className="bg-white p-6 rounded-xl border border-[#EAE8E4] shadow-xs">
               <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-[#76726E]">
-                <span>Monnify Gateway Share (1.5%)</span>
+                <span>Monnify Gateway Fees</span>
                 <LuLandmark className="w-4 h-4 text-amber-600" />
               </div>
               <p className="mt-3 text-3xl font-bold text-[#151413]">
-                ₦{Number(summary?.monnifyFee15Percent || 0).toLocaleString()}
+                ₦{monnifyGatewayFees.toLocaleString()}
               </p>
               <p className="mt-1.5 text-[11px] text-[#76726E]">
-                75% of 2% fee allocated to payment processing
+                1.5% (capped at ₦2,000) + 7.5% VAT per tx
               </p>
             </div>
 
             <div className="bg-white p-6 rounded-xl border border-[#EAE8E4] shadow-xs">
               <div className="flex items-center justify-between text-[11px] font-bold uppercase tracking-wider text-[#76726E]">
-                <span>Gross Customer Volume</span>
+                <span>Vendor Sales GMV</span>
                 <LuWallet className="w-4 h-4 text-emerald-600" />
               </div>
               <p className="mt-3 text-3xl font-bold text-emerald-700">
-                ₦{Number(summary?.grossCustomerVolume || 0).toLocaleString()}
+                ₦{vendorSales.toLocaleString()}
               </p>
               <p className="mt-1.5 text-[11px] text-[#76726E]">
-                Base GMV: ₦
-                {Number(summary?.productBaseGmv || 0).toLocaleString()} •
-                Shipping: ₦
+                {summary?.paidOrdersCount || 0} paid orders • Shipping: ₦
                 {Number(summary?.totalShippingCollected || 0).toLocaleString()}
               </p>
             </div>
@@ -340,16 +582,17 @@ function AdminPlatformTransactionsContent() {
             </div>
           </div>
 
-          {/* Basic Financial Analysis: Monthly Trend & Top Vendors by Net Profit */}
+          {/* Monthly Trend & Top Vendors by Net Profit */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            {/* 6-Month Commission & Profit Breakdown */}
+            {/* 6-Month Service Fee & Net Profit Breakdown */}
             <div className="bg-white p-6 rounded-xl border border-[#EAE8E4] flex flex-col gap-4">
               <div>
                 <h2 className="font-heading text-sm font-bold uppercase tracking-wider text-[#151413]">
-                  Monthly Commission &amp; Net Profit (Last 6 Months)
+                  Monthly Service Fees &amp; Net Profit (Last 6 Months)
                 </h2>
                 <p className="text-xs text-[#76726E] mt-0.5">
-                  Comparison of 2% gross fee vs. 0.5% retained platform profit
+                  Comparison of collected service fees vs. net profit after
+                  Monnify fees
                 </p>
               </div>
 
@@ -360,12 +603,15 @@ function AdminPlatformTransactionsContent() {
               ) : (
                 <div className="flex flex-col gap-3">
                   {data.monthlyBreakdown.map((m) => {
+                    const fee = Number(
+                      m.platformFeeEarned ?? m.grossCommission2Percent ?? 0,
+                    );
+                    const net = Number(
+                      m.netPlatformProfit ?? m.netProfit05Percent ?? 0,
+                    );
                     const widthPct = Math.max(
                       6,
-                      Math.round(
-                        (m.grossCommission2Percent / maxMonthlyCommission) *
-                          100,
-                      ),
+                      Math.round((fee / maxMonthlyFee) * 100),
                     );
                     return (
                       <div
@@ -377,13 +623,17 @@ function AdminPlatformTransactionsContent() {
                             {m.month} ({m.orderCount} orders)
                           </span>
                           <span className="text-[#76726E]">
-                            2% Fee:{" "}
+                            Service Fee:{" "}
                             <strong className="text-[#151413]">
-                              ₦{m.grossCommission2Percent.toLocaleString()}
+                              ₦{fee.toLocaleString()}
                             </strong>{" "}
-                            • Net 0.5%:{" "}
-                            <strong className="text-emerald-700">
-                              ₦{m.netProfit05Percent.toLocaleString()}
+                            • Net:{" "}
+                            <strong
+                              className={
+                                net >= 0 ? "text-emerald-700" : "text-rose-600"
+                              }
+                            >
+                              ₦{net.toLocaleString()}
                             </strong>
                           </span>
                         </div>
@@ -417,50 +667,62 @@ function AdminPlatformTransactionsContent() {
                 </p>
               ) : (
                 <div className="divide-y divide-[#EAE8E4] text-xs">
-                  {data.topVendorsByProfit.map((v, index) => (
-                    <div
-                      key={v.vendorId || `${v.storeName}-${index}`}
-                      className="py-3 flex items-center justify-between gap-3"
-                    >
-                      <div>
-                        {v.vendorId ? (
-                          <Link
-                            href={`/admin/vendors/${v.vendorId}/transactions`}
-                            className="font-bold text-[#151413] hover:text-[#C4956A] hover:underline"
-                          >
-                            {v.storeName}
-                          </Link>
-                        ) : (
-                          <span className="font-bold text-[#76726E]">
-                            {v.storeName}
-                          </span>
-                        )}
-                        <p className="text-[11px] text-[#76726E]">
-                          {v.orderCount} orders • GMV: ₦
-                          {v.grossVolume.toLocaleString()}
-                        </p>
-                      </div>
+                  {data.topVendorsByProfit.map((v, index) => {
+                    const sales = Number(v.vendorSales ?? v.grossVolume ?? 0);
+                    const fee = Number(
+                      v.platformFeeEarned ?? v.grossCommission2Percent ?? 0,
+                    );
+                    const net = Number(
+                      v.netPlatformProfit ?? v.netProfit05Percent ?? 0,
+                    );
+                    return (
+                      <div
+                        key={v.vendorId || `${v.storeName}-${index}`}
+                        className="py-3 flex items-center justify-between gap-3"
+                      >
+                        <div>
+                          {v.vendorId ? (
+                            <Link
+                              href={`/admin/vendors/${v.vendorId}/transactions`}
+                              className="font-bold text-[#151413] hover:text-[#C4956A] hover:underline"
+                            >
+                              {v.storeName}
+                            </Link>
+                          ) : (
+                            <span className="font-bold text-[#76726E]">
+                              {v.storeName}
+                            </span>
+                          )}
+                          <p className="text-[11px] text-[#76726E]">
+                            {v.orderCount} orders • Vendor Sales: ₦
+                            {sales.toLocaleString()}
+                          </p>
+                        </div>
 
-                      <div className="text-right">
-                        <p className="font-bold text-emerald-700">
-                          +₦{v.netProfit05Percent.toLocaleString()} net
-                        </p>
-                        <p className="text-[10px] text-[#76726E]">
-                          2% Gross: ₦
-                          {v.grossCommission2Percent.toLocaleString()}
-                        </p>
+                        <div className="text-right">
+                          <p
+                            className={`font-bold ${
+                              net >= 0 ? "text-emerald-700" : "text-rose-600"
+                            }`}
+                          >
+                            {net >= 0 ? "+" : ""}₦{net.toLocaleString()} net
+                          </p>
+                          <p className="text-[10px] text-[#76726E]">
+                            Service Fee: ₦{fee.toLocaleString()}
+                          </p>
+                        </div>
                       </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </div>
           </div>
 
-          {/* Search, Filter Tabs & Paginated Platform Ledger */}
+          {/* Search, Date Range, Filter Tabs & Paginated Platform Ledger */}
           <div className="bg-white rounded-xl border border-[#EAE8E4] overflow-hidden shadow-xs">
             <div className="p-5 border-b border-[#EAE8E4] flex flex-col gap-4">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
                 <form
                   onSubmit={handleSearchSubmit}
                   className="relative flex-1 max-w-md flex gap-2"
@@ -469,7 +731,7 @@ function AdminPlatformTransactionsContent() {
                     <LuSearch className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[#A39E98]" />
                     <input
                       type="text"
-                      placeholder="Search order ID, payout ref, store, or email..."
+                      placeholder="Search order ID, payout ref, promo, store, or email..."
                       value={searchInput}
                       onChange={(e) => setSearchInput(e.target.value)}
                       className="w-full pl-9 pr-8 py-2 bg-[#FAF9F6] border border-[#EAE8E4] rounded-md text-xs focus:outline-hidden focus:border-[#C4956A]"
@@ -492,15 +754,24 @@ function AdminPlatformTransactionsContent() {
                   </button>
                 </form>
 
-                {(vendorFilter || appliedSearch) && (
-                  <button
-                    type="button"
-                    onClick={handleClearFilters}
-                    className="text-xs font-bold text-rose-600 hover:underline self-start sm:self-auto cursor-pointer"
-                  >
-                    Clear Active Filters
-                  </button>
-                )}
+                {/* Reusable Date Range Filter */}
+                <div className="flex flex-wrap items-center gap-2">
+                  <AdminDateFilterBar
+                    value={dateFilter}
+                    onChange={handleDateFilterChange}
+                    showPresets={false}
+                  />
+
+                  {hasActiveFilters && (
+                    <button
+                      type="button"
+                      onClick={handleClearFilters}
+                      className="text-xs font-bold text-rose-600 hover:underline ml-1 cursor-pointer"
+                    >
+                      Clear Filters
+                    </button>
+                  )}
+                </div>
               </div>
 
               <div className="flex flex-wrap gap-1.5 pt-2 border-t border-[#EAE8E4]">
@@ -530,6 +801,91 @@ function AdminPlatformTransactionsContent() {
                 <p className="p-12 text-center text-xs text-[#76726E]">
                   No transactions match your current filter.
                 </p>
+              ) : tab === "SUBSCRIPTIONS" ? (
+                <table className="w-full text-left border-collapse min-w-235">
+                  <thead>
+                    <tr className="bg-[#FAF9F6] border-b border-[#EAE8E4] text-[10px] font-bold uppercase tracking-[0.15em] text-[#76726E]">
+                      <th className="py-3.5 px-4">REFERENCE</th>
+                      <th className="py-3.5 px-4">VENDOR</th>
+                      <th className="py-3.5 px-4">PLAN</th>
+                      <th className="py-3.5 px-4">ORIGINAL</th>
+                      <th className="py-3.5 px-4">DISCOUNT / PROMO</th>
+                      <th className="py-3.5 px-4">AMOUNT PAID</th>
+                      <th className="py-3.5 px-4">MONNIFY FEE</th>
+                      <th className="py-3.5 px-4">NET PROFIT</th>
+                      <th className="py-3.5 px-4 text-right">DATE</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#EAE8E4] text-xs">
+                    {data.items.map((item) => {
+                      if (item.type !== "SUBSCRIPTION") return null;
+                      return (
+                        <tr key={item.id} className="hover:bg-[#FAF9F6]/60">
+                          <td className="py-3.5 px-4 font-mono font-bold">
+                            {item.reference}
+                          </td>
+                          <td className="py-3.5 px-4">
+                            {item.vendorId ? (
+                              <Link
+                                href={`/admin/vendors/${item.vendorId}/transactions`}
+                                className="font-bold text-[#151413] hover:text-[#C4956A] hover:underline"
+                              >
+                                {item.vendorStoreName}
+                              </Link>
+                            ) : (
+                              <span className="text-[#76726E]">
+                                {item.vendorStoreName}
+                              </span>
+                            )}
+                            {item.customerEmail && (
+                              <p className="text-[11px] text-[#76726E]">
+                                {item.customerEmail}
+                              </p>
+                            )}
+                          </td>
+                          <td className="py-3.5 px-4 font-semibold text-[#151413]">
+                            {item.planName || item.planId}
+                          </td>
+                          <td className="py-3.5 px-4 text-[#76726E]">
+                            ₦{Number(item.originalAmount || 0).toLocaleString()}
+                          </td>
+                          <td className="py-3.5 px-4">
+                            {Number(item.discountAmount || 0) > 0 ? (
+                              <div className="flex items-center gap-1.5">
+                                <span className="text-emerald-700 font-semibold">
+                                  -₦
+                                  {Number(item.discountAmount).toLocaleString()}
+                                </span>
+                                {item.promoCode && (
+                                  <span className="text-[10px] font-mono font-bold uppercase px-1.5 py-0.5 rounded bg-[#FAF5EF] text-[#C4956A] border border-[#EAE8E4]">
+                                    {item.promoCode}
+                                  </span>
+                                )}
+                              </div>
+                            ) : (
+                              <span className="text-[#A39E98]">—</span>
+                            )}
+                          </td>
+                          <td className="py-3.5 px-4 font-bold text-[#151413]">
+                            ₦{Number(item.totalAmount || 0).toLocaleString()}
+                          </td>
+                          <td className="py-3.5 px-4 text-amber-700">
+                            ₦
+                            {Number(
+                              item.monnifyGatewayFee || 0,
+                            ).toLocaleString()}
+                          </td>
+                          <td className="py-3.5 px-4 font-bold text-emerald-700">
+                            +₦{Number(item.netProfit || 0).toLocaleString()}
+                          </td>
+                          <td className="py-3.5 px-4 text-right text-[#76726E]">
+                            {new Date(item.createdAt).toLocaleDateString()}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
               ) : tab === "WITHDRAWALS" ? (
                 <table className="w-full text-left border-collapse min-w-220">
                   <thead>
@@ -623,9 +979,9 @@ function AdminPlatformTransactionsContent() {
                       <th className="py-3.5 px-4">VENDOR</th>
                       <th className="py-3.5 px-4">CUSTOMER PAID</th>
                       <th className="py-3.5 px-4">VENDOR SHARE</th>
-                      <th className="py-3.5 px-4">2% MARKUP</th>
-                      <th className="py-3.5 px-4">MONNIFY (1.5%)</th>
-                      <th className="py-3.5 px-4">NET PROFIT (0.5%)</th>
+                      <th className="py-3.5 px-4">SERVICE FEE</th>
+                      <th className="py-3.5 px-4">MONNIFY FEE</th>
+                      <th className="py-3.5 px-4">NET PROFIT</th>
                       <th className="py-3.5 px-4">STATUS</th>
                       <th className="py-3.5 px-4 text-right">DATE</th>
                     </tr>
@@ -633,6 +989,19 @@ function AdminPlatformTransactionsContent() {
                   <tbody className="divide-y divide-[#EAE8E4] text-xs">
                     {data.items.map((item) => {
                       if (item.type !== "ORDER") return null;
+                      const fee = Number(
+                        item.platformFee ?? item.grossCommission2Percent ?? 0,
+                      );
+                      const gatewayFee = Number(
+                        item.monnifyGatewayFee ?? item.monnifyFee15Percent ?? 0,
+                      );
+                      const net = Number(
+                        item.netProfit ??
+                          item.netPlatformProfit ??
+                          item.netProfit05Percent ??
+                          0,
+                      );
+
                       return (
                         <tr key={item.id} className="hover:bg-[#FAF9F6]/60">
                           <td className="py-3.5 px-4 font-mono font-bold">
@@ -659,13 +1028,22 @@ function AdminPlatformTransactionsContent() {
                             ₦{item.vendorPayoutAmount.toLocaleString()}
                           </td>
                           <td className="py-3.5 px-4 font-semibold">
-                            ₦{item.grossCommission2Percent.toLocaleString()}
+                            <span>₦{fee.toLocaleString()}</span>
+                            {item.platformFeeCapped && (
+                              <span className="ml-1.5 text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200">
+                                Capped
+                              </span>
+                            )}
                           </td>
                           <td className="py-3.5 px-4 text-amber-700">
-                            ₦{item.monnifyFee15Percent.toLocaleString()}
+                            ₦{gatewayFee.toLocaleString()}
                           </td>
-                          <td className="py-3.5 px-4 font-bold text-emerald-700">
-                            +₦{item.netProfit05Percent.toLocaleString()}
+                          <td
+                            className={`py-3.5 px-4 font-bold ${
+                              net >= 0 ? "text-emerald-700" : "text-rose-600"
+                            }`}
+                          >
+                            {net >= 0 ? "+" : ""}₦{net.toLocaleString()}
                           </td>
                           <td className="py-3.5 px-4">
                             <span

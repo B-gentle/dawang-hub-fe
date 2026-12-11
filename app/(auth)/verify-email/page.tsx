@@ -204,145 +204,143 @@ function VerifyEmailContent() {
   };
 
   return (
-    <div className="min-h-[80vh] bg-white font-sans text-[#151413] flex items-center justify-center px-4 py-12">
-      <div className="w-full max-w-md bg-[#FAF9F6] border border-[#EAE8E4] rounded-lg p-6 sm:p-8 shadow-xs">
-        {verifyingToken ? (
-          <div className="py-10 flex flex-col items-center text-center gap-3">
-            <FiLoader className="w-8 h-8 animate-spin text-[#C4956A]" />
-            <h1 className="font-heading text-lg font-bold uppercase tracking-wide">
-              Verifying Your Email...
+    <div className="w-full max-w-md bg-[#FAF9F6] border border-[#EAE8E4] rounded-lg p-6 sm:p-8 shadow-xs">
+      {verifyingToken ? (
+        <div className="py-10 flex flex-col items-center text-center gap-3">
+          <FiLoader className="w-8 h-8 animate-spin text-[#C4956A]" />
+          <h1 className="font-heading text-lg font-bold uppercase tracking-wide">
+            Verifying Your Email...
+          </h1>
+          <p className="text-xs text-[#76726E]">
+            Please wait a moment while we confirm your verification link.
+          </p>
+        </div>
+      ) : verifiedSuccess ? (
+        <div className="py-10 flex flex-col items-center text-center gap-3">
+          <div className="w-12 h-12 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center">
+            <FiCheckCircle className="w-6 h-6" />
+          </div>
+          <h1 className="font-heading text-xl font-bold uppercase tracking-tight">
+            Email Verified!
+          </h1>
+          <p className="text-xs text-[#76726E]">
+            Your account is now active. Redirecting you automatically...
+          </p>
+        </div>
+      ) : (
+        <>
+          <div className="flex flex-col items-center text-center gap-2 mb-6">
+            <div className="w-11 h-11 rounded-full bg-[#151413] text-[#C4956A] flex items-center justify-center mb-1">
+              <FiMail className="w-5 h-5" />
+            </div>
+            <span className="text-[10px] font-bold text-[#C4956A] uppercase tracking-[0.25em]">
+              Email Verification
+            </span>
+            <h1 className="font-heading text-2xl font-bold uppercase tracking-tight text-[#151413]">
+              Verify Your Email
             </h1>
-            <p className="text-xs text-[#76726E]">
-              Please wait a moment while we confirm your verification link.
+            <p className="text-xs text-[#76726E] leading-relaxed">
+              Enter the <strong>6-digit verification code</strong> sent to your
+              email, or click the verification link in your inbox.
             </p>
           </div>
-        ) : verifiedSuccess ? (
-          <div className="py-10 flex flex-col items-center text-center gap-3">
-            <div className="w-12 h-12 rounded-full bg-emerald-100 text-emerald-700 flex items-center justify-center">
-              <FiCheckCircle className="w-6 h-6" />
+
+          {errorMessage && (
+            <div className="mb-4 p-3 bg-rose-50 border border-rose-200 text-rose-700 text-xs rounded-md flex items-start gap-2">
+              <FiAlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+              <span>{errorMessage}</span>
             </div>
-            <h1 className="font-heading text-xl font-bold uppercase tracking-tight">
-              Email Verified!
-            </h1>
-            <p className="text-xs text-[#76726E]">
-              Your account is now active. Redirecting you automatically...
-            </p>
-          </div>
-        ) : (
-          <>
-            <div className="flex flex-col items-center text-center gap-2 mb-6">
-              <div className="w-11 h-11 rounded-full bg-[#151413] text-[#C4956A] flex items-center justify-center mb-1">
-                <FiMail className="w-5 h-5" />
-              </div>
-              <span className="text-[10px] font-bold text-[#C4956A] uppercase tracking-[0.25em]">
-                Email Verification
-              </span>
-              <h1 className="font-heading text-2xl font-bold uppercase tracking-tight text-[#151413]">
-                Verify Your Email
-              </h1>
-              <p className="text-xs text-[#76726E] leading-relaxed">
-                Enter the <strong>6-digit verification code</strong> sent to
-                your email, or click the verification link in your inbox.
-              </p>
-            </div>
+          )}
 
-            {errorMessage && (
-              <div className="mb-4 p-3 bg-rose-50 border border-rose-200 text-rose-700 text-xs rounded-md flex items-start gap-2">
-                <FiAlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
-                <span>{errorMessage}</span>
-              </div>
-            )}
-
-            <form onSubmit={handleCodeSubmit} className="flex flex-col gap-5">
-              <div className="flex flex-col gap-1.5">
-                <label className="text-[11px] font-bold uppercase tracking-wider text-[#76726E]">
-                  Email Address *
-                </label>
-                <div className="relative">
-                  <input
-                    type="email"
-                    required
-                    disabled={submittingCode}
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="john.doe@example.com"
-                    className="w-full pl-9 pr-3 py-2.5 bg-white border border-[#EAE8E4] rounded-md text-xs text-[#151413] focus:outline-hidden focus:border-[#C4956A] disabled:opacity-60"
-                  />
-                  <FiMail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#A39E98]" />
-                </div>
-              </div>
-
-              <div className="flex flex-col gap-2">
-                <label className="text-[11px] font-bold uppercase tracking-wider text-[#76726E]">
-                  6-Digit Verification Code *
-                </label>
-                <div className="grid grid-cols-6 gap-2">
-                  {digits.map((digit, index) => (
-                    <input
-                      key={index}
-                      ref={(el) => {
-                        inputRefs.current[index] = el;
-                      }}
-                      type="text"
-                      inputMode="numeric"
-                      autoComplete={index === 0 ? "one-time-code" : "off"}
-                      maxLength={6}
-                      disabled={submittingCode}
-                      value={digit}
-                      onChange={(e) => handleDigitChange(index, e.target.value)}
-                      onKeyDown={(e) => handleDigitKeyDown(index, e)}
-                      aria-label={`Verification digit ${index + 1}`}
-                      className="w-full h-12 text-center font-mono text-lg font-bold bg-white border border-[#EAE8E4] rounded-md text-[#151413] focus:outline-hidden focus:border-[#C4956A] disabled:opacity-60"
-                    />
-                  ))}
-                </div>
-              </div>
-
-              <button
-                type="submit"
-                disabled={submittingCode || digits.join("").length !== 6}
-                className="w-full py-3.5 bg-[#151413] text-white text-xs font-bold uppercase tracking-widest rounded-md hover:bg-[#2A2725] transition-colors flex items-center justify-center gap-2 cursor-pointer disabled:bg-[#A39E98] disabled:cursor-not-allowed"
-              >
-                {submittingCode ? (
-                  <>
-                    <FiLoader className="w-4 h-4 animate-spin" />
-                    Verifying...
-                  </>
-                ) : (
-                  <>
-                    Verify &amp; Continue <FiArrowRight className="w-4 h-4" />
-                  </>
-                )}
-              </button>
-            </form>
-
-            <div className="mt-6 pt-5 border-t border-[#EAE8E4] flex flex-col items-center gap-3 text-xs text-[#76726E]">
-              <button
-                type="button"
-                disabled={resending || cooldown > 0}
-                onClick={handleResend}
-                className="font-bold text-[#151413] hover:text-[#C4956A] uppercase tracking-wider flex items-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-              >
-                <FiRefreshCw
-                  className={`w-3.5 h-3.5 ${resending ? "animate-spin" : ""}`}
+          <form onSubmit={handleCodeSubmit} className="flex flex-col gap-5">
+            <div className="flex flex-col gap-1.5">
+              <label className="text-[11px] font-bold uppercase tracking-wider text-[#76726E]">
+                Email Address *
+              </label>
+              <div className="relative">
+                <input
+                  type="email"
+                  required
+                  disabled={submittingCode}
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="john.doe@example.com"
+                  className="w-full pl-9 pr-3 py-2.5 bg-white border border-[#EAE8E4] rounded-md text-xs text-[#151413] focus:outline-hidden focus:border-[#C4956A] disabled:opacity-60"
                 />
-                {resending
-                  ? "Sending new code..."
-                  : cooldown > 0
-                    ? `Resend Code in ${cooldown}s`
-                    : "Resend Verification Code"}
-              </button>
-
-              <Link
-                href="/login"
-                className="text-[11px] text-[#76726E] hover:text-[#151413] underline"
-              >
-                Back to Sign In
-              </Link>
+                <FiMail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#A39E98]" />
+              </div>
             </div>
-          </>
-        )}
-      </div>
+
+            <div className="flex flex-col gap-2">
+              <label className="text-[11px] font-bold uppercase tracking-wider text-[#76726E]">
+                6-Digit Verification Code *
+              </label>
+              <div className="grid grid-cols-6 gap-2">
+                {digits.map((digit, index) => (
+                  <input
+                    key={index}
+                    ref={(el) => {
+                      inputRefs.current[index] = el;
+                    }}
+                    type="text"
+                    inputMode="numeric"
+                    autoComplete={index === 0 ? "one-time-code" : "off"}
+                    maxLength={6}
+                    disabled={submittingCode}
+                    value={digit}
+                    onChange={(e) => handleDigitChange(index, e.target.value)}
+                    onKeyDown={(e) => handleDigitKeyDown(index, e)}
+                    aria-label={`Verification digit ${index + 1}`}
+                    className="w-full h-12 text-center font-mono text-lg font-bold bg-white border border-[#EAE8E4] rounded-md text-[#151413] focus:outline-hidden focus:border-[#C4956A] disabled:opacity-60"
+                  />
+                ))}
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              disabled={submittingCode || digits.join("").length !== 6}
+              className="w-full py-3.5 bg-[#151413] text-white text-xs font-bold uppercase tracking-widest rounded-md hover:bg-[#2A2725] transition-colors flex items-center justify-center gap-2 cursor-pointer disabled:bg-[#A39E98] disabled:cursor-not-allowed"
+            >
+              {submittingCode ? (
+                <>
+                  <FiLoader className="w-4 h-4 animate-spin" />
+                  Verifying...
+                </>
+              ) : (
+                <>
+                  Verify &amp; Continue <FiArrowRight className="w-4 h-4" />
+                </>
+              )}
+            </button>
+          </form>
+
+          <div className="mt-6 pt-5 border-t border-[#EAE8E4] flex flex-col items-center gap-3 text-xs text-[#76726E]">
+            <button
+              type="button"
+              disabled={resending || cooldown > 0}
+              onClick={handleResend}
+              className="font-bold text-[#151413] hover:text-[#C4956A] uppercase tracking-wider flex items-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              <FiRefreshCw
+                className={`w-3.5 h-3.5 ${resending ? "animate-spin" : ""}`}
+              />
+              {resending
+                ? "Sending new code..."
+                : cooldown > 0
+                  ? `Resend Code in ${cooldown}s`
+                  : "Resend Verification Code"}
+            </button>
+
+            <Link
+              href="/login"
+              className="text-[11px] text-[#76726E] hover:text-[#151413] underline"
+            >
+              Back to Sign In
+            </Link>
+          </div>
+        </>
+      )}
     </div>
   );
 }

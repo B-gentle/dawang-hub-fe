@@ -24,17 +24,21 @@ interface OrderSummaryCardProps {
   shippingFee: number;
   storeShippingBreakdowns?: StoreShippingBreakdown[];
   selectedState?: string;
+  platformFeeTotal?: number;
+  serviceFeeLabel?: string;
 }
 
 export default function OrderSummaryCard({
   shippingFee,
   storeShippingBreakdowns = [],
   selectedState,
+  platformFeeTotal = 0,
+  serviceFeeLabel = "Service fee",
 }: OrderSummaryCardProps) {
   const { cart, subtotal, totalItems } = useCart();
   const vendorGroups = useMemo(() => groupCartItemsByVendor(cart), [cart]);
   const isMultiVendor = vendorGroups.length > 1;
-  const grandTotal = subtotal + shippingFee;
+  const grandTotal = subtotal + platformFeeTotal + shippingFee;
 
   const shippingByKey = useMemo(() => {
     const map = new Map<string, StoreShippingBreakdown>();
@@ -194,6 +198,15 @@ export default function OrderSummaryCard({
             {shippingFee === 0 ? "FREE" : `₦${shippingFee.toLocaleString()}`}
           </span>
         </div>
+
+        {platformFeeTotal > 0 && (
+          <div className="flex justify-between gap-3 text-[#76726E]">
+            <span className="leading-snug">{serviceFeeLabel}</span>
+            <span className="font-bold text-[#151413] shrink-0">
+              ₦{platformFeeTotal.toLocaleString()}
+            </span>
+          </div>
+        )}
       </div>
 
       <div className="pt-3 border-t border-[#EAE8E4] flex justify-between items-baseline">

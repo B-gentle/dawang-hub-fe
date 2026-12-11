@@ -92,7 +92,7 @@ export function VendorShell({
       ? `http://${vendor.slug}.localhost:3000`
       : `https://${vendor.slug}.${rootDomain}`;
 
-  const planLabel = vendor.planName || "Standard Plan";
+  const planLabel = vendor.planId || "Standard Plan";
   const rawExpiry = vendor.planExpiresAt;
   const formattedExpiry = rawExpiry
     ? new Date(rawExpiry).toLocaleDateString("en-US", {
@@ -101,7 +101,9 @@ export function VendorShell({
         year: "numeric",
       })
     : null;
-  const isExpired = rawExpiry ? new Date(rawExpiry) < new Date() : false;
+  const isExpired =
+    vendor.status === "EXPIRED" ||
+    (rawExpiry ? new Date(rawExpiry) < new Date() : false);
 
   const userDisplayName =
     `${user.firstName} ${user.lastName}`.trim() ||

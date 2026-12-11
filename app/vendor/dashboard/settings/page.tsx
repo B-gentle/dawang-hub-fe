@@ -39,6 +39,8 @@ import ShippingRatesConfigurator from "@/components/vendor/ShippingRatesConfigur
 import ShippingPolicyEditorCard, {
   hasVisibleRichText,
 } from "@/components/common/ShippingPolicyEditorCard";
+import { VendorQuotaUsage } from "@/components/vendor/VendorQuotaUsage";
+import { toastVendorApiError } from "@/lib/utils/plan-quota";
 
 const NIGERIAN_STATES = [
   "Abia",
@@ -362,7 +364,7 @@ export default function VendorStorefrontSettingsPage() {
       setSysConfig((prev) => ({ ...prev, logoUrl: res.url }));
       toast.success("Logo uploaded successfully");
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Upload failed");
+      toastVendorApiError(err, "Upload failed", () => router.push("/pricing"));
     } finally {
       setUploadingLogo(false);
     }
@@ -397,7 +399,7 @@ export default function VendorStorefrontSettingsPage() {
       }));
       toast.success("Hero image uploaded successfully");
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Upload failed");
+      toastVendorApiError(err, "Upload failed", () => router.push("/pricing"));
     } finally {
       setUploadingHeroImage(false);
     }
@@ -474,6 +476,8 @@ export default function VendorStorefrontSettingsPage() {
           </button>
         )}
       </div>
+
+      <VendorQuotaUsage />
 
       {loading ? (
         <div className="py-24 flex flex-col items-center justify-center gap-2 text-xs text-[#76726E]">

@@ -17,6 +17,7 @@
     "*.{json,css,md}": "prettier --write"
   },
   "dependencies": {
+    "@next/third-parties": "^16.5.1",
     "@tailwindcss/postcss": "^4.3.3",
     "framer-motion": "^14.6.0",
     "js-cookie": "^3.0.8",

@@ -18,6 +18,9 @@ export interface VendorPlanConfig {
   name: string;
   durationMonths: number;
   price: number;
+  commissionPercent: number;
+  maxProducts?: number | null;
+  maxStorageMb?: number | null;
   billingLabel: string;
   effectiveMonthlyLabel: string;
   savingsLabel?: string;
@@ -45,6 +48,7 @@ export interface SystemConfig {
   heroVideoId: string;
   minFreeDeliveryFare: number;
   defaultFlatShippingFee?: number;
+  platformFeeCapNaira?: number | null;
   vendorPlans?: VendorPlanConfig[];
   termsAndConditions?: string;
   privacyPolicy?: string;

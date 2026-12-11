@@ -55,6 +55,24 @@ export interface AdminRevealedKycResponse {
   auditTrail: KycAuditRecord[];
 }
 
+/** Postgres `decimal` and `bigint` columns are JSON strings from the driver. */
+export type DbNumeric = string | number;
+
+export interface VendorThemeConfig {
+  primaryColor?: string;
+  accentColor?: string;
+  backgroundColor?: string;
+  heroType?: "IMAGE" | "VIDEO";
+  heroImages?: string[];
+  heroVideoId?: string;
+  tagline?: string;
+  subtitle?: string;
+  location?: string;
+  contactAddress?: string;
+  minFreeDeliveryFare?: number;
+}
+
+/** Row returned by GET /vendors/me, onboard, and the public storefront lookup. */
 export interface VendorProfile {
   id: string;
   userId: string;
@@ -64,14 +82,13 @@ export interface VendorProfile {
   logoUrl?: string;
   bannerUrl?: string;
   whatsappNumber?: string;
-  planId?: string;
-  planName?: string | null;
+  planId?: string | null;
   planExpiresAt?: string | null;
-  isExpired?: boolean;
-  daysRemaining?: number | null;
-  pendingBalance?: number;
-  withdrawableBalance?: number;
-  totalWithdrawn?: number;
+  maxProducts?: number | null;
+  maxStorageBytes?: DbNumeric | null;
+  pendingBalance?: DbNumeric;
+  withdrawableBalance?: DbNumeric;
+  totalWithdrawn?: DbNumeric;
   shippingRates?: StateShippingRate[];
   bvnVerified?: boolean;
   bvnLast4?: string | null;
@@ -82,35 +99,30 @@ export interface VendorProfile {
   kycConsentAccepted?: boolean;
   kycConsentAcceptedAt?: string | null;
   kycPolicyVersion?: string;
-  themeConfig?: {
-    primaryColor?: string;
-    accentColor?: string;
-    backgroundColor?: string;
-    heroType?: "IMAGE" | "VIDEO";
-    heroImages?: string[];
-    heroVideoId?: string;
-    tagline?: string;
-    subtitle?: string;
-    location?: string;
-    contactAddress?: string;
-    minFreeDeliveryFare?: number;
-    navCategories?: Array<{
-      label?: string;
-      name?: string;
-      slug?: string;
-      id?: string;
-    }>;
-  };
-  businessHours?:
-    Record<string, { open: string; close: string; closed?: boolean }> | string;
+  themeConfig?: VendorThemeConfig;
+  businessHours?: Record<string, unknown> | string;
   bankCode?: string;
   bankName?: string;
   accountNumber?: string;
   accountName?: string;
   monnifySubAccountCode?: string;
-  platformCommissionPercent: number;
+  platformCommissionPercent: DbNumeric;
   status: VendorStatus;
+  termsAccepted?: boolean;
+  termsAcceptedAt?: string | null;
   createdAt: string;
+  updatedAt?: string;
+}
+
+export interface VendorPromoValidationResult {
+  valid: true;
+  promoCodeId: string;
+  code: string;
+  discountType: "percentage" | "fixed";
+  discountValue: number;
+  originalAmount: number;
+  discountAmount: number;
+  finalAmount: number;
 }
 
 export interface OnboardVendorPayload {
@@ -134,6 +146,12 @@ export interface VendorDashboardStats {
   pendingBalance?: number;
   withdrawableBalance?: number;
   totalWithdrawn?: number;
+  planId?: string | null;
+  planName?: string | null;
+  planExpiresAt?: string | null;
+  maxProducts?: number | null;
+  storageUsedBytes?: number;
+  maxStorageBytes?: number | null;
   recentOrders: Array<{
     id: string;
     totalAmount: number;
@@ -221,7 +239,7 @@ export interface VendorWalletResponse {
 }
 
 export type PlatformTransactionTab =
-  "ALL" | "ESCROW" | "RELEASED" | "DISPUTED" | "WITHDRAWALS";
+  "ALL" | "ESCROW" | "RELEASED" | "DISPUTED" | "SUBSCRIPTIONS" | "WITHDRAWALS";
 
 export interface PlatformOrderLedgerItem {
   type: "ORDER";
@@ -230,12 +248,21 @@ export interface PlatformOrderLedgerItem {
   vendorStoreName: string;
   vendorSlug: string | null;
   customerEmail: string | null;
+  subtotal: number;
   totalAmount: number;
   shippingFee: number;
   vendorPayoutAmount: number;
-  grossCommission2Percent: number;
-  monnifyFee15Percent: number;
-  netProfit05Percent: number;
+  platformFee: number;
+  platformFeeCapped: boolean;
+  monnifyGatewayFee: number;
+  netPlatformProfit: number;
+  netProfit?: number;
+  /** @deprecated Legacy alias */
+  grossCommission2Percent?: number;
+  /** @deprecated Legacy alias */
+  monnifyFee15Percent?: number;
+  /** @deprecated Legacy alias */
+  netProfit05Percent?: number;
   status: string;
   escrowReleased: boolean;
   confirmedAt: string | null;
@@ -258,41 +285,82 @@ export interface PlatformWithdrawalLedgerItem {
   createdAt: string;
 }
 
+export interface PlatformSubscriptionLedgerItem {
+  type: "SUBSCRIPTION";
+  id: string;
+  reference: string;
+  vendorId?: string | null;
+  vendorStoreName: string;
+  customerEmail?: string | null;
+  planId: string;
+  planName?: string;
+  originalAmount: number;
+  discountAmount: number;
+  totalAmount: number;
+  promoCode?: string | null;
+  monnifyGatewayFee: number;
+  netProfit: number;
+  status: string;
+  createdAt: string;
+}
+
 export type PlatformLedgerItem =
-  PlatformOrderLedgerItem | PlatformWithdrawalLedgerItem;
+  | PlatformOrderLedgerItem
+  | PlatformWithdrawalLedgerItem
+  | PlatformSubscriptionLedgerItem;
 
 export interface PlatformTransactionsResponse {
   summary: {
+    platformFeeCapNaira: number | null;
     paidOrdersCount: number;
+    cappedOrdersCount: number;
     grossCustomerVolume: number;
-    productBaseGmv: number;
+    vendorSales: number;
     totalShippingCollected: number;
     totalVendorEarnings: number;
-    grossCommission2Percent: number;
-    monnifyFee15Percent: number;
-    netProfit05Percent: number;
+    orderServiceFees: number;
+    subscriptionRevenue: number;
+    subscriptionDiscounts: number;
+    totalPlatformRevenue: number;
+    monnifyGatewayFees: number;
+    netPlatformProfit: number;
     escrowHeldTotal: number;
     releasedToVendorsTotal: number;
     totalDisbursedWithdrawals: number;
     disbursedWithdrawalsCount: number;
+    /** @deprecated Legacy aliases */
+    productBaseGmv?: number;
+    grossCommission2Percent?: number;
+    monnifyFee15Percent?: number;
+    netProfit05Percent?: number;
   };
   topVendorsByProfit: Array<{
     vendorId: string | null;
     storeName: string;
     slug: string | null;
     orderCount: number;
-    grossVolume: number;
-    grossCommission2Percent: number;
-    monnifyFee15Percent: number;
-    netProfit05Percent: number;
+    vendorSales: number;
+    platformFeeEarned: number;
+    monnifyGatewayFee: number;
+    netPlatformProfit: number;
+    /** @deprecated Legacy aliases */
+    grossVolume?: number;
+    grossCommission2Percent?: number;
+    monnifyFee15Percent?: number;
+    netProfit05Percent?: number;
   }>;
   monthlyBreakdown: Array<{
     month: string;
     orderCount: number;
-    grossVolume: number;
-    grossCommission2Percent: number;
-    monnifyFee15Percent: number;
-    netProfit05Percent: number;
+    vendorSales: number;
+    platformFeeEarned: number;
+    monnifyGatewayFee: number;
+    netPlatformProfit: number;
+    /** @deprecated Legacy aliases */
+    grossVolume?: number;
+    grossCommission2Percent?: number;
+    monnifyFee15Percent?: number;
+    netProfit05Percent?: number;
   }>;
   items: PlatformLedgerItem[];
   pagination: {
@@ -304,13 +372,9 @@ export interface PlatformTransactionsResponse {
 }
 
 export interface AdminVendorSummary extends VendorProfile {
-  status: VendorStatus;
-  pendingBalance?: number;
-  withdrawableBalance?: number;
-  totalWithdrawn?: number;
-  bankName?: string;
-  accountNumber?: string;
-  accountName?: string;
+  planName?: string | null;
+  isExpired?: boolean;
+  daysRemaining?: number | null;
   productCount?: number;
   orderCount?: number;
   storageUsedBytes?: number;
@@ -392,6 +456,12 @@ export const vendorApi = {
       body: JSON.stringify(payload),
     }),
 
+  validatePromo: (code: string, planId: string) =>
+    fetcher<VendorPromoValidationResult>("/vendors/validate-promo", {
+      method: "POST",
+      body: JSON.stringify({ code, planId }),
+    }),
+
   getMyStore: () => fetcher<VendorProfile>("/vendors/me"),
 
   getMyDashboard: () => fetcher<VendorDashboardStats>("/vendors/me/dashboard"),
@@ -422,6 +492,8 @@ export const vendorApi = {
     tab?: PlatformTransactionTab;
     vendorId?: string;
     search?: string;
+    startDate?: string;
+    endDate?: string;
   }) => {
     const params = new URLSearchParams();
     if (query?.page) params.set("page", String(query.page));
@@ -429,6 +501,8 @@ export const vendorApi = {
     if (query?.tab) params.set("tab", query.tab);
     if (query?.vendorId) params.set("vendorId", query.vendorId);
     if (query?.search?.trim()) params.set("search", query.search.trim());
+    if (query?.startDate) params.set("startDate", query.startDate);
+    if (query?.endDate) params.set("endDate", query.endDate);
     const qs = params.toString();
     return fetcher<PlatformTransactionsResponse>(
       `/vendors/admin/platform-transactions${qs ? `?${qs}` : ""}`,
