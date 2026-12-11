@@ -239,7 +239,7 @@ export interface VendorWalletResponse {
 }
 
 export type PlatformTransactionTab =
-  "ALL" | "ESCROW" | "RELEASED" | "DISPUTED" | "WITHDRAWALS";
+  "ALL" | "ESCROW" | "RELEASED" | "DISPUTED" | "SUBSCRIPTIONS" | "WITHDRAWALS";
 
 export interface PlatformOrderLedgerItem {
   type: "ORDER";
@@ -248,12 +248,21 @@ export interface PlatformOrderLedgerItem {
   vendorStoreName: string;
   vendorSlug: string | null;
   customerEmail: string | null;
+  subtotal: number;
   totalAmount: number;
   shippingFee: number;
   vendorPayoutAmount: number;
-  grossCommission2Percent: number;
-  monnifyFee15Percent: number;
-  netProfit05Percent: number;
+  platformFee: number;
+  platformFeeCapped: boolean;
+  monnifyGatewayFee: number;
+  netPlatformProfit: number;
+  netProfit?: number;
+  /** @deprecated Legacy alias */
+  grossCommission2Percent?: number;
+  /** @deprecated Legacy alias */
+  monnifyFee15Percent?: number;
+  /** @deprecated Legacy alias */
+  netProfit05Percent?: number;
   status: string;
   escrowReleased: boolean;
   confirmedAt: string | null;
@@ -276,41 +285,82 @@ export interface PlatformWithdrawalLedgerItem {
   createdAt: string;
 }
 
+export interface PlatformSubscriptionLedgerItem {
+  type: "SUBSCRIPTION";
+  id: string;
+  reference: string;
+  vendorId?: string | null;
+  vendorStoreName: string;
+  customerEmail?: string | null;
+  planId: string;
+  planName?: string;
+  originalAmount: number;
+  discountAmount: number;
+  totalAmount: number;
+  promoCode?: string | null;
+  monnifyGatewayFee: number;
+  netProfit: number;
+  status: string;
+  createdAt: string;
+}
+
 export type PlatformLedgerItem =
-  PlatformOrderLedgerItem | PlatformWithdrawalLedgerItem;
+  | PlatformOrderLedgerItem
+  | PlatformWithdrawalLedgerItem
+  | PlatformSubscriptionLedgerItem;
 
 export interface PlatformTransactionsResponse {
   summary: {
+    platformFeeCapNaira: number | null;
     paidOrdersCount: number;
+    cappedOrdersCount: number;
     grossCustomerVolume: number;
-    productBaseGmv: number;
+    vendorSales: number;
     totalShippingCollected: number;
     totalVendorEarnings: number;
-    grossCommission2Percent: number;
-    monnifyFee15Percent: number;
-    netProfit05Percent: number;
+    orderServiceFees: number;
+    subscriptionRevenue: number;
+    subscriptionDiscounts: number;
+    totalPlatformRevenue: number;
+    monnifyGatewayFees: number;
+    netPlatformProfit: number;
     escrowHeldTotal: number;
     releasedToVendorsTotal: number;
     totalDisbursedWithdrawals: number;
     disbursedWithdrawalsCount: number;
+    /** @deprecated Legacy aliases */
+    productBaseGmv?: number;
+    grossCommission2Percent?: number;
+    monnifyFee15Percent?: number;
+    netProfit05Percent?: number;
   };
   topVendorsByProfit: Array<{
     vendorId: string | null;
     storeName: string;
     slug: string | null;
     orderCount: number;
-    grossVolume: number;
-    grossCommission2Percent: number;
-    monnifyFee15Percent: number;
-    netProfit05Percent: number;
+    vendorSales: number;
+    platformFeeEarned: number;
+    monnifyGatewayFee: number;
+    netPlatformProfit: number;
+    /** @deprecated Legacy aliases */
+    grossVolume?: number;
+    grossCommission2Percent?: number;
+    monnifyFee15Percent?: number;
+    netProfit05Percent?: number;
   }>;
   monthlyBreakdown: Array<{
     month: string;
     orderCount: number;
-    grossVolume: number;
-    grossCommission2Percent: number;
-    monnifyFee15Percent: number;
-    netProfit05Percent: number;
+    vendorSales: number;
+    platformFeeEarned: number;
+    monnifyGatewayFee: number;
+    netPlatformProfit: number;
+    /** @deprecated Legacy aliases */
+    grossVolume?: number;
+    grossCommission2Percent?: number;
+    monnifyFee15Percent?: number;
+    netProfit05Percent?: number;
   }>;
   items: PlatformLedgerItem[];
   pagination: {
@@ -442,6 +492,8 @@ export const vendorApi = {
     tab?: PlatformTransactionTab;
     vendorId?: string;
     search?: string;
+    startDate?: string;
+    endDate?: string;
   }) => {
     const params = new URLSearchParams();
     if (query?.page) params.set("page", String(query.page));
@@ -449,6 +501,8 @@ export const vendorApi = {
     if (query?.tab) params.set("tab", query.tab);
     if (query?.vendorId) params.set("vendorId", query.vendorId);
     if (query?.search?.trim()) params.set("search", query.search.trim());
+    if (query?.startDate) params.set("startDate", query.startDate);
+    if (query?.endDate) params.set("endDate", query.endDate);
     const qs = params.toString();
     return fetcher<PlatformTransactionsResponse>(
       `/vendors/admin/platform-transactions${qs ? `?${qs}` : ""}`,

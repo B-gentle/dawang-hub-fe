@@ -2,9 +2,38 @@ import { fetcher } from "./fetcher";
 
 export type DashboardPeriod = "weekly" | "monthly" | "yearly" | "all";
 
+export interface AnalyticsFilterParams {
+  period?: DashboardPeriod;
+  startDate?: string;
+  endDate?: string;
+}
+
+export interface AdminFinancialSummary {
+  platformFeeCapNaira: number | null;
+  vendorSales: number;
+  shippingCollected: number;
+  totalCustomerPaid: number;
+  orderServiceFees: number;
+  cappedOrdersCount: number;
+  subscriptionRevenue: number;
+  subscriptionGrossValue: number;
+  subscriptionDiscounts: number;
+  freePromoActivations: number;
+  totalPlatformRevenue: number;
+  gatewayProcessingFees: number;
+  netPlatformProfit: number;
+  escrowHeldTotal: number;
+}
+
 export interface DashboardKPIs {
-  totalRevenue: number;
-  revenueGrowthPercentage: number;
+  platformRevenue: number;
+  platformRevenueGrowthPercentage: number;
+  vendorSales: number;
+  vendorSalesGrowthPercentage: number;
+  /** @deprecated Alias kept for backward compatibility */
+  totalRevenue?: number;
+  /** @deprecated Alias kept for backward compatibility */
+  revenueGrowthPercentage?: number;
   totalOrders: number;
   ordersGrowthPercentage: number;
   paidOrders: number;
@@ -39,18 +68,26 @@ export interface InventoryAlerts {
 }
 
 export interface DashboardAnalyticsResponse {
-  period: DashboardPeriod;
+  period: DashboardPeriod | "custom";
+  startDate?: string | null;
+  endDate?: string | null;
+  financial: AdminFinancialSummary;
   kpis: DashboardKPIs;
   inventoryAlerts: InventoryAlerts;
 }
 
 export interface RevenueDataPoint {
   label: string;
-  revenue: number;
+  vendorSales: number;
+  serviceFees: number;
+  customerVolume: number;
+  /** @deprecated Legacy alias */
+  revenue?: number;
 }
 
 export interface RevenueOverviewResponse {
-  period: DashboardPeriod;
+  period: DashboardPeriod | "custom";
+  financial: AdminFinancialSummary;
   comparedToPreviousPeriodPercentage: number;
   data: RevenueDataPoint[];
 }
@@ -60,6 +97,7 @@ export interface TopProductItem {
   name: string;
   category: string;
   price: number;
+  unitsSold: number;
   totalSales: number;
 }
 
@@ -104,19 +142,57 @@ export interface CreateVendorPromoCodePayload {
   isActive?: boolean;
 }
 
+export function buildAnalyticsQueryString(
+  filter?: AnalyticsFilterParams | DashboardPeriod,
+  extra?: Record<string, string | number | undefined>,
+): string {
+  const params = new URLSearchParams();
+
+  if (typeof filter === "string") {
+    params.set("period", filter);
+  } else if (filter) {
+    if (filter.startDate || filter.endDate) {
+      if (filter.startDate) params.set("startDate", filter.startDate);
+      if (filter.endDate) params.set("endDate", filter.endDate);
+    } else if (filter.period) {
+      params.set("period", filter.period);
+    }
+  }
+
+  if (extra) {
+    Object.entries(extra).forEach(([key, val]) => {
+      if (val !== undefined && val !== null && val !== "") {
+        params.set(key, String(val));
+      }
+    });
+  }
+
+  const qs = params.toString();
+  return qs ? `?${qs}` : "";
+}
+
 export const adminApi = {
-  getDashboardAnalytics: (period: DashboardPeriod = "monthly") =>
+  getDashboardAnalytics: (
+    filter: AnalyticsFilterParams | DashboardPeriod = "monthly",
+  ) =>
     fetcher<DashboardAnalyticsResponse>(
-      `/admin/analytics/dashboard?period=${period}`,
+      `/admin/analytics/dashboard${buildAnalyticsQueryString(filter)}`,
     ),
 
-  getRevenueOverview: (period: DashboardPeriod = "monthly") =>
+  getRevenueOverview: (
+    filter: AnalyticsFilterParams | DashboardPeriod = "monthly",
+  ) =>
     fetcher<RevenueOverviewResponse>(
-      `/admin/analytics/revenue-overview?period=${period}`,
+      `/admin/analytics/revenue-overview${buildAnalyticsQueryString(filter)}`,
     ),
 
-  getTopProducts: (limit = 4) =>
-    fetcher<TopProductItem[]>(`/admin/analytics/top-products?limit=${limit}`),
+  getTopProducts: (
+    limit = 4,
+    filter?: AnalyticsFilterParams | DashboardPeriod,
+  ) =>
+    fetcher<TopProductItem[]>(
+      `/admin/analytics/top-products${buildAnalyticsQueryString(filter, { limit })}`,
+    ),
 
   getVendorPromoCodes: () =>
     fetcher<VendorPromoCodesListResponse>("/admin/vendor-promo-codes"),
