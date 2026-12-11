@@ -51,7 +51,7 @@ const Footer = ({
       | "themeConfig"
     >
   >({
-    siteName: "Bee Technologies",
+    siteName: "GlobexMall",
     logoUrl: "",
     description: "",
     contactAddress: "",
@@ -215,6 +215,17 @@ const Footer = ({
             SHOP
           </h3>
           <ul className="flex flex-col gap-3 text-sm text-muted-foreground">
+            {resolvedCategories.map((cat) => (
+              <li key={cat.href}>
+                <Link
+                  href={cat.href}
+                  className="hover:text-foreground transition-colors duration-200"
+                >
+                  {cat.label}
+                </Link>
+              </li>
+            ))}
+
             <li>
               <Link
                 href="/#new-arrivals"
@@ -231,16 +242,7 @@ const Footer = ({
                 Best sellers
               </Link>
             </li>
-            {resolvedCategories.map((cat) => (
-              <li key={cat.href}>
-                <Link
-                  href={cat.href}
-                  className="hover:text-foreground transition-colors duration-200"
-                >
-                  {cat.label}
-                </Link>
-              </li>
-            ))}
+
             {!vendorId && (
               <>
                 <li>
@@ -256,7 +258,7 @@ const Footer = ({
                     href="/pricing"
                     className="hover:text-foreground transition-colors duration-200"
                   >
-                    Vendor Pricing
+                    Pricing
                   </Link>
                 </li>
               </>
@@ -301,6 +303,18 @@ const Footer = ({
               >
                 Terms &amp; Conditions
               </Link>
+            </li>
+
+            <li>
+              <button
+                type="button"
+                onClick={() =>
+                  window.dispatchEvent(new Event("open-cookie-preferences"))
+                }
+                className="text-left hover:text-foreground transition-colors duration-200 cursor-pointer"
+              >
+                Cookie Preferences
+              </button>
             </li>
           </ul>
         </div>
