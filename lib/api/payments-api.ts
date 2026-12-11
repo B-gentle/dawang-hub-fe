@@ -39,6 +39,9 @@ export interface VerifyMonnifyResponse {
   amountPaid: number;
   orderId?: string;
   checkoutGroupId?: string;
+  isMultiVendor?: boolean;
+  storeCount?: number;
+  storeName?: string;
 }
 
 export const paymentsApi = {
