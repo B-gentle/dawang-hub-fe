@@ -100,6 +100,18 @@ const INITIAL_FORM_DATA: StoreSetupFormData = {
   accountNumber: "",
 };
 
+const RequiredMark = () => (
+  <span className="text-rose-600 font-bold ml-0.5" aria-hidden="true">
+    *
+  </span>
+);
+
+const OptionalBadge = () => (
+  <span className="text-[10px] font-normal normal-case tracking-normal text-[#A39E98] ml-1.5">
+    (Optional)
+  </span>
+);
+
 function StoreSetupContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -368,8 +380,14 @@ function StoreSetupContent() {
 
   const heroPreviewUrls = heroItems.map((i) => i.previewUrl);
   const rootDomain = process.env.NEXT_PUBLIC_ROOT_DOMAIN || "globexmall.com";
-  const isStep1Invalid =
-    resolvingAccount || !resolvedAccountName || !termsAccepted;
+
+  const missingRequirements: string[] = [];
+  if (!formData.siteName.trim()) missingRequirements.push("Store Name");
+  if (!formData.slug.trim()) missingRequirements.push("Store Subdomain URL");
+  if (!resolvedAccountName) missingRequirements.push("Verified Bank Account");
+  if (!termsAccepted) missingRequirements.push("Terms & Privacy Agreement");
+
+  const isStep1Invalid = resolvingAccount || missingRequirements.length > 0;
 
   return (
     <div className="min-h-screen bg-[#FAF9F6] text-[#151413] font-sans pb-20 lg:pb-0">
@@ -479,7 +497,7 @@ function StoreSetupContent() {
 
                 <div className="flex flex-col gap-1.5">
                   <label className="font-bold uppercase tracking-wider text-[#76726E]">
-                    Store Name
+                    Store Name <RequiredMark />
                   </label>
                   <input
                     type="text"
@@ -493,7 +511,7 @@ function StoreSetupContent() {
 
                 <div className="flex flex-col gap-1.5">
                   <label className="font-bold uppercase tracking-wider text-[#76726E]">
-                    Store Subdomain URL
+                    Store Subdomain URL <RequiredMark />
                   </label>
                   <div className="flex items-center bg-[#FAF9F6] border border-[#EAE8E4] rounded-md overflow-hidden">
                     <input
@@ -519,7 +537,7 @@ function StoreSetupContent() {
 
                 <div className="flex flex-col gap-1.5">
                   <label className="font-bold uppercase tracking-wider text-[#76726E]">
-                    Hero Headline (Tagline)
+                    Hero Headline (Tagline) <OptionalBadge />
                   </label>
                   <input
                     type="text"
@@ -536,7 +554,7 @@ function StoreSetupContent() {
 
                 <div className="flex flex-col gap-1.5">
                   <label className="font-bold uppercase tracking-wider text-[#76726E]">
-                    Store Description
+                    Store Description <OptionalBadge />
                   </label>
                   <textarea
                     rows={2}
@@ -553,7 +571,7 @@ function StoreSetupContent() {
 
                 <div className="flex flex-col gap-2">
                   <label className="font-bold uppercase tracking-wider text-[#76726E]">
-                    Store Logo
+                    Store Logo <OptionalBadge />
                   </label>
                   <ImageDropzoneUploader
                     images={logoPreviewUrl ? [logoPreviewUrl] : []}
@@ -572,7 +590,7 @@ function StoreSetupContent() {
               <div className="flex flex-col gap-4 pb-5 border-b border-[#EAE8E4]">
                 <h2 className="font-heading text-sm font-bold uppercase tracking-wider text-[#151413] flex items-center gap-1.5">
                   <LuPalette className="w-4 h-4 text-[#C4956A]" /> 2. Brand
-                  Theme & Colors
+                  Theme & Colors <OptionalBadge />
                 </h2>
 
                 <div className="grid grid-cols-2 gap-2">
@@ -674,7 +692,7 @@ function StoreSetupContent() {
                 </div>
               </div>
 
-              {/* 3. Hero Banner Customization (Reusing HeroMediaConfigurator with Multi-Select) */}
+              {/* 3. Hero Banner Customization */}
               <div className="pb-5 border-b border-[#EAE8E4]">
                 <HeroMediaConfigurator
                   heroType={formData.heroType}
@@ -697,7 +715,7 @@ function StoreSetupContent() {
               {/* 4. Contact & Logistics */}
               <div className="flex flex-col gap-4 pb-5 border-b border-[#EAE8E4]">
                 <h2 className="font-heading text-sm font-bold uppercase tracking-wider text-[#151413]">
-                  4. Contact & Logistics
+                  4. Contact & Logistics <OptionalBadge />
                 </h2>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -836,10 +854,19 @@ function StoreSetupContent() {
                     Privacy Policy
                   </Link>
                   , including the plan-based customer service fee (capped per
-                  order at checkout) and 24-hour delivery escrow release rules.{" "}
-                  <strong className="text-rose-600">*</strong>
+                  order at checkout) and 24-hour delivery escrow release rules.
+                  <RequiredMark />
                 </span>
               </label>
+
+              {missingRequirements.length > 0 && (
+                <p className="text-[11px] text-[#76726E] -mt-2">
+                  Required to continue:{" "}
+                  <span className="font-semibold text-[#151413]">
+                    {missingRequirements.join(", ")}
+                  </span>
+                </p>
+              )}
 
               <button
                 type="submit"

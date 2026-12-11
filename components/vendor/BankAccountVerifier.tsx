@@ -103,7 +103,10 @@ export function BankAccountVerifier({
     <div className="flex flex-col gap-4">
       <h2 className="font-heading text-sm font-bold uppercase tracking-wider text-[#151413] flex items-center gap-1.5">
         <LuLandmark className="w-4 h-4 text-[#C4956A]" /> 4. Settlement Bank
-        Details
+        Details{" "}
+        <span className="text-rose-600 font-bold" aria-hidden="true">
+          *
+        </span>
       </h2>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

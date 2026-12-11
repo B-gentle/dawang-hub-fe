@@ -45,6 +45,8 @@ function VerifierContent({
     useState<PaymentReason>(inferredFlow);
   const [orderId, setOrderId] = useState<string | null>(null);
   const [checkoutGroupId, setCheckoutGroupId] = useState<string | null>(null);
+  const [isMultiVendor, setIsMultiVendor] = useState(false);
+  const [storeName, setStoreName] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   useEffect(() => {
@@ -61,6 +63,12 @@ function VerifierContent({
           setVerified(true);
           if (res.orderId) setOrderId(res.orderId);
           if (res.checkoutGroupId) setCheckoutGroupId(res.checkoutGroupId);
+          setIsMultiVendor(
+            typeof res.isMultiVendor === "boolean"
+              ? res.isMultiVendor
+              : Boolean(res.checkoutGroupId),
+          );
+          if (res.storeName) setStoreName(res.storeName);
 
           if (flow === "ORDER_CHECKOUT") {
             if (clearCart) {
@@ -144,7 +152,7 @@ function VerifierContent({
       );
     }
 
-    const isMultiStoreBatch = Boolean(checkoutGroupId);
+    const isMultiStoreBatch = isMultiVendor && Boolean(checkoutGroupId);
 
     return (
       <div className="min-h-[70vh] bg-white font-sans text-[#151413] flex items-center justify-center px-4">
@@ -163,9 +171,9 @@ function VerifierContent({
           <p className="text-xs text-[#76726E] leading-relaxed">
             {isMultiStoreBatch
               ? "Thank you for shopping with GlobexMall. Your payment has been verified and each vendor store has received its order to fulfill independently."
-              : "Thank you for shopping with GlobexMall. Your payment has been verified and your order is currently being processed."}
+              : `Thank you for shopping with ${storeName || "GlobexMall"}. Your payment has been verified and your order is currently being processed.`}
           </p>
-          {checkoutGroupId ? (
+          {isMultiStoreBatch && checkoutGroupId ? (
             <span className="text-[11px] font-mono bg-white px-3 py-1.5 border border-[#EAE8E4] rounded-md text-[#151413]">
               Batch Ref: {checkoutGroupId}
             </span>
@@ -178,10 +186,16 @@ function VerifierContent({
           )}
           <div className="flex flex-col sm:flex-row gap-3 mt-4 w-full">
             <Link
-              href="/account"
+              href={
+                !isMultiStoreBatch && orderId
+                  ? `/account/orders/${orderId}`
+                  : "/account"
+              }
               className="flex-1 py-3 bg-[#151413] text-white text-xs font-bold uppercase tracking-widest rounded-md hover:bg-[#2A2725] transition-colors text-center"
             >
-              View Order History
+              {!isMultiStoreBatch && orderId
+                ? "View Order Details"
+                : "View Order History"}
             </Link>
             <Link
               href="/shop"
