@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 import { Inter, Plus_Jakarta_Sans } from "next/font/google";
 import { GoogleAnalytics } from "@next/third-parties/google";
+import CookieConsentBanner from "@/components/common/CookieConsentBanner";
 import "./globals.css";
 import { Toaster } from "sonner";
+import Script from "next/script";
 
 // Primary Body Font
 const inter = Inter({
@@ -65,7 +67,25 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     >
       <body className="min-h-screen bg-background text-foreground font-sans antialiased">
         {children}
-        {gaId && <GoogleAnalytics gaId={gaId} />}
+        {gaId && (
+          <>
+            <Script id="google-consent-default" strategy="beforeInteractive">
+              {`
+                window.dataLayer = window.dataLayer || [];
+                function gtag(){dataLayer.push(arguments);}
+                gtag('consent', 'default', {
+                  analytics_storage: 'denied',
+                  ad_storage: 'denied',
+                  ad_user_data: 'denied',
+                  ad_personalization: 'denied',
+                  wait_for_update: 500
+                });
+              `}
+            </Script>
+            <GoogleAnalytics gaId={gaId} />
+          </>
+        )}
+        <CookieConsentBanner />
         <Toaster
           position="top-right"
           richColors
