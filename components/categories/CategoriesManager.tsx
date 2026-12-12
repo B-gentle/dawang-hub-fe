@@ -1,7 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import Image from "next/image";
+import { useState, useEffect, useMemo } from "react";
 import {
   FiFolder,
   FiPlus,
@@ -11,7 +10,7 @@ import {
   FiTrash2,
   FiX,
   FiCheck,
-  FiImage,
+  FiCornerDownRight,
 } from "react-icons/fi";
 import { toast } from "sonner";
 import { apiClient } from "@/lib/api-client";
@@ -20,12 +19,14 @@ import {
   CreateCategoryInput,
   UpdateCategoryInput,
 } from "@/types/category";
+import { flattenCategoryTree } from "@/lib/utils/category-tree";
+import CategorySelect from "@/components/categories/CategorySelect";
 import { VendorOption } from "../orders/OrdersManager";
+import ConfirmModal from "@/components/ui/ConfirmModal";
 
 interface CategoryFormData {
   name: string;
   description: string;
-  imageUrl: string;
   parentId: string;
   isActive: boolean;
 }
@@ -51,10 +52,13 @@ export default function CategoriesManager({
   const [editingCategory, setEditingCategory] = useState<Category | null>(null);
   const [saving, setSaving] = useState(false);
 
+  // Confirm Modal State
+  const [deleteTarget, setDeleteTarget] = useState<Category | null>(null);
+  const [deleting, setDeleting] = useState(false);
+
   const [formData, setFormData] = useState<CategoryFormData>({
     name: "",
     description: "",
-    imageUrl: "",
     parentId: "",
     isActive: true,
   });
@@ -101,13 +105,17 @@ export default function CategoriesManager({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode, vendorId, selectedVendorFilter]);
 
+  const flattenedRows = useMemo(
+    () => flattenCategoryTree(categories),
+    [categories],
+  );
+
   const handleOpenModal = (category?: Category) => {
     if (category) {
       setEditingCategory(category);
       setFormData({
         name: category.name || "",
         description: category.description || "",
-        imageUrl: category.imageUrl || "",
         parentId: category.parentId || "",
         isActive: category.isActive ?? true,
       });
@@ -116,7 +124,6 @@ export default function CategoriesManager({
       setFormData({
         name: "",
         description: "",
-        imageUrl: "",
         parentId: "",
         isActive: true,
       });
@@ -138,7 +145,6 @@ export default function CategoriesManager({
         const updatePayload: UpdateCategoryInput = {
           name: formData.name.trim(),
           description: formData.description.trim() || undefined,
-          imageUrl: formData.imageUrl.trim() || undefined,
           parentId: formData.parentId ? formData.parentId : null,
           isActive: formData.isActive,
         };
@@ -149,12 +155,15 @@ export default function CategoriesManager({
         const createPayload: CreateCategoryInput = {
           name: formData.name.trim(),
           description: formData.description.trim() || undefined,
-          imageUrl: formData.imageUrl.trim() || undefined,
           parentId: formData.parentId || undefined,
         };
 
         await apiClient.createCategory(createPayload);
-        toast.success(`Category "${formData.name}" created successfully`);
+        toast.success(
+          formData.parentId
+            ? `Subcategory "${formData.name}" created successfully`
+            : `Category "${formData.name}" created successfully`,
+        );
       }
 
       setIsModalOpen(false);
@@ -168,33 +177,33 @@ export default function CategoriesManager({
     }
   };
 
-  const handleDeleteCategory = async (category: Category) => {
-    if (
-      !confirm(
-        `Are you sure you want to delete "${category.name}"? Products linked to this category may be affected.`,
-      )
-    ) {
-      return;
-    }
-
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return;
     try {
-      await apiClient.deleteCategory(category.id);
-      toast.success(`Category "${category.name}" removed`);
+      setDeleting(true);
+      await apiClient.deleteCategory(deleteTarget.id);
+      toast.success(`Category "${deleteTarget.name}" removed`);
+      setDeleteTarget(null);
       await loadCategories();
     } catch (err: unknown) {
       const msg =
         err instanceof Error ? err.message : "Failed to delete category";
       toast.error(msg);
+    } finally {
+      setDeleting(false);
     }
   };
 
-  const filteredCategories = categories.filter((cat) => {
-    if (!searchQuery.trim()) return true;
+  const filteredRows = useMemo(() => {
+    if (!searchQuery.trim()) return flattenedRows;
     const q = searchQuery.toLowerCase();
-    const nameMatches = cat.name.toLowerCase().includes(q);
-    const descMatches = cat.description?.toLowerCase().includes(q);
-    return nameMatches || descMatches;
-  });
+    return flattenedRows.filter(({ category, parentName }) => {
+      const nameMatches = category.name.toLowerCase().includes(q);
+      const descMatches = category.description?.toLowerCase().includes(q);
+      const parentMatches = parentName?.toLowerCase().includes(q);
+      return nameMatches || descMatches || parentMatches;
+    });
+  }, [flattenedRows, searchQuery]);
 
   const getVendorName = (catVendorId?: string | null) => {
     if (!catVendorId) return "Global / Platform";
@@ -211,7 +220,7 @@ export default function CategoriesManager({
             {mode === "admin" ? "MANAGEMENT" : "STORE TAXONOMY"}
           </span>
           <h1 className="font-heading text-3xl font-bold text-[#151413] mt-1">
-            Categories ({categories.length})
+            Categories ({flattenedRows.length})
           </h1>
           <p className="text-sm text-[#76726E] mt-1">
             Organize catalog departments, collections, and subcategories.
@@ -232,7 +241,7 @@ export default function CategoriesManager({
           <FiSearch className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-[#A39E98]" />
           <input
             type="text"
-            placeholder="Search category name or description..."
+            placeholder="Search category, subcategory, or description..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="w-full pl-9 pr-8 py-2 bg-[#FAF9F6] border border-[#EAE8E4] rounded-md text-xs text-[#151413] focus:outline-hidden focus:border-[#C4956A] placeholder-[#A39E98]"
@@ -275,7 +284,7 @@ export default function CategoriesManager({
             <FiRefreshCw className="w-6 h-6 animate-spin text-[#C4956A]" />
             Loading category list...
           </div>
-        ) : filteredCategories.length === 0 ? (
+        ) : filteredRows.length === 0 ? (
           <div className="py-20 bg-[#FAF9F6] flex flex-col items-center justify-center gap-3 text-center p-6">
             <FiFolder className="w-8 h-8 text-[#A39E98]" />
             <p className="text-xs font-semibold text-[#151413]">
@@ -301,45 +310,54 @@ export default function CategoriesManager({
                     <th className="py-3.5 px-4 font-bold">SCOPE / VENDOR</th>
                   )}
                   <th className="py-3.5 px-4 font-bold">DESCRIPTION</th>
-                  <th className="py-3.5 px-4 font-bold">PARENT CATEGORY</th>
+                  <th className="py-3.5 px-4 font-bold">TYPE / PARENT</th>
                   <th className="py-3.5 px-4 font-bold">STATUS</th>
                   <th className="py-3.5 px-4 font-bold text-right">ACTIONS</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-[#FAF9F6] text-xs">
-                {filteredCategories.map((cat) => {
-                  const parentCat = categories.find(
-                    (c) => c.id === cat.parentId,
-                  );
-                  const catWithVendor = cat as Category & { vendorId?: string };
+                {filteredRows.map(({ category: cat, parentName, depth }) => {
+                  const isSubcategory = depth > 0 || Boolean(parentName);
                   const canModify =
                     mode === "admin" ||
-                    (Boolean(vendorId) && catWithVendor.vendorId === vendorId);
+                    (Boolean(vendorId) && cat.vendorId === vendorId);
 
                   return (
                     <tr
                       key={cat.id}
-                      className="hover:bg-[#FAF9F6]/50 transition-colors"
+                      className={`transition-colors ${
+                        isSubcategory
+                          ? "bg-[#FAF9F6]/40 hover:bg-[#FAF9F6]"
+                          : "hover:bg-[#FAF9F6]/60"
+                      }`}
                     >
-                      <td className="py-4 px-4 font-medium">
-                        <div className="flex items-center gap-3">
-                          <div className="relative w-10 h-10 rounded-md bg-[#FAF9F6] border border-[#EAE8E4] overflow-hidden shrink-0 flex items-center justify-center text-[#A39E98]">
-                            {cat.imageUrl ? (
-                              <Image
-                                src={cat.imageUrl}
-                                alt={cat.name}
-                                fill
-                                unoptimized
-                                className="object-cover"
-                              />
-                            ) : (
-                              <FiImage className="w-5 h-5" />
-                            )}
-                          </div>
+                      <td className="py-3.5 px-4 font-medium">
+                        <div
+                          className="flex items-center gap-2.5"
+                          style={{ paddingLeft: `${depth * 20}px` }}
+                        >
+                          {isSubcategory ? (
+                            <FiCornerDownRight className="w-3.5 h-3.5 text-[#C4956A] shrink-0" />
+                          ) : (
+                            <FiFolder className="w-4 h-4 text-[#151413] shrink-0" />
+                          )}
                           <div className="flex flex-col">
-                            <span className="font-bold text-[#151413]">
-                              {cat.name}
-                            </span>
+                            <div className="flex items-center gap-2">
+                              <span
+                                className={
+                                  isSubcategory
+                                    ? "font-semibold text-[#151413]"
+                                    : "font-bold text-[#151413]"
+                                }
+                              >
+                                {cat.name}
+                              </span>
+                              {isSubcategory && (
+                                <span className="text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-[#C4956A]/15 text-[#8A623B]">
+                                  Subcategory
+                                </span>
+                              )}
+                            </div>
                             {cat.slug && (
                               <span className="text-[10px] font-mono text-[#76726E]">
                                 /{cat.slug}
@@ -350,28 +368,28 @@ export default function CategoriesManager({
                       </td>
 
                       {mode === "admin" && (
-                        <td className="py-4 px-4 font-semibold text-[#76726E]">
-                          {getVendorName(catWithVendor.vendorId)}
+                        <td className="py-3.5 px-4 font-semibold text-[#76726E]">
+                          {getVendorName(cat.vendorId)}
                         </td>
                       )}
 
-                      <td className="py-4 px-4 text-[#76726E] max-w-60 truncate">
+                      <td className="py-3.5 px-4 text-[#76726E] max-w-60 truncate">
                         {cat.description || "No description provided."}
                       </td>
 
-                      <td className="py-4 px-4 text-[#76726E]">
-                        {parentCat ? (
-                          <span className="font-semibold text-[#151413] bg-[#FAF9F6] px-2 py-1 rounded-md border border-[#EAE8E4] text-[11px]">
-                            {parentCat.name}
+                      <td className="py-3.5 px-4 text-[#76726E]">
+                        {parentName ? (
+                          <span className="font-semibold text-[#151413] bg-white px-2 py-1 rounded-md border border-[#EAE8E4] text-[11px]">
+                            Under: {parentName}
                           </span>
                         ) : (
-                          <span className="text-[11px] italic text-[#A39E98]">
-                            Top-level Department
+                          <span className="text-[11px] font-medium text-[#76726E]">
+                            Top-level Category
                           </span>
                         )}
                       </td>
 
-                      <td className="py-4 px-4">
+                      <td className="py-3.5 px-4">
                         {cat.isActive !== false ? (
                           <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-800 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200">
                             <FiCheck className="w-3 h-3" /> Active
@@ -383,7 +401,7 @@ export default function CategoriesManager({
                         )}
                       </td>
 
-                      <td className="py-4 px-4 text-right">
+                      <td className="py-3.5 px-4 text-right">
                         {canModify ? (
                           <div className="flex items-center justify-end gap-2">
                             <button
@@ -394,7 +412,7 @@ export default function CategoriesManager({
                               <FiEdit2 className="w-4 h-4" />
                             </button>
                             <button
-                              onClick={() => handleDeleteCategory(cat)}
+                              onClick={() => setDeleteTarget(cat)}
                               className="p-1.5 text-rose-500 hover:text-rose-700 hover:bg-rose-50 rounded-md transition-colors cursor-pointer"
                               title="Delete Category"
                             >
@@ -438,12 +456,12 @@ export default function CategoriesManager({
             >
               <div className="flex flex-col gap-1.5">
                 <label className="text-[11px] font-bold uppercase tracking-wider text-[#76726E]">
-                  Category Name *
+                  Category Name <span className="text-rose-600">*</span>
                 </label>
                 <input
                   type="text"
                   required
-                  placeholder="e.g. Footwear, Luxury Bags, Apparel"
+                  placeholder="e.g. Footwear, Sneakers, Luxury Bags"
                   value={formData.name}
                   onChange={(e) =>
                     setFormData({ ...formData, name: e.target.value })
@@ -454,7 +472,30 @@ export default function CategoriesManager({
 
               <div className="flex flex-col gap-1.5">
                 <label className="text-[11px] font-bold uppercase tracking-wider text-[#76726E]">
-                  Description
+                  Parent Category{" "}
+                  <span className="text-[10px] font-normal normal-case text-[#A39E98]">
+                    (Leave empty for top-level category)
+                  </span>
+                </label>
+                <CategorySelect
+                  categories={categories}
+                  value={formData.parentId}
+                  onChange={(val) =>
+                    setFormData({ ...formData, parentId: val })
+                  }
+                  placeholder="None (Top-Level Category)"
+                  topLevelOnly
+                  excludeCategoryId={editingCategory?.id}
+                  className="w-full px-3.5 py-2.5 bg-[#FAF9F6] border border-[#EAE8E4] rounded-md text-xs text-[#151413] focus:outline-hidden focus:border-[#C4956A]"
+                />
+              </div>
+
+              <div className="flex flex-col gap-1.5">
+                <label className="text-[11px] font-bold uppercase tracking-wider text-[#76726E]">
+                  Description{" "}
+                  <span className="text-[10px] font-normal normal-case text-[#A39E98]">
+                    (Optional)
+                  </span>
                 </label>
                 <textarea
                   rows={2}
@@ -465,43 +506,6 @@ export default function CategoriesManager({
                   }
                   className="w-full px-3.5 py-2.5 bg-[#FAF9F6] border border-[#EAE8E4] rounded-md text-xs text-[#151413] focus:outline-hidden focus:border-[#C4956A]"
                 />
-              </div>
-
-              <div className="flex flex-col gap-1.5">
-                <label className="text-[11px] font-bold uppercase tracking-wider text-[#76726E]">
-                  Thumbnail Image URL
-                </label>
-                <input
-                  type="url"
-                  placeholder="https://example.com/images/category-thumbnail.png"
-                  value={formData.imageUrl}
-                  onChange={(e) =>
-                    setFormData({ ...formData, imageUrl: e.target.value })
-                  }
-                  className="w-full px-3.5 py-2.5 bg-[#FAF9F6] border border-[#EAE8E4] rounded-md text-xs text-[#151413] focus:outline-hidden focus:border-[#C4956A]"
-                />
-              </div>
-
-              <div className="flex flex-col gap-1.5">
-                <label className="text-[11px] font-bold uppercase tracking-wider text-[#76726E]">
-                  Parent Category (Subcategory Parent)
-                </label>
-                <select
-                  value={formData.parentId}
-                  onChange={(e) =>
-                    setFormData({ ...formData, parentId: e.target.value })
-                  }
-                  className="w-full px-3.5 py-2.5 bg-[#FAF9F6] border border-[#EAE8E4] rounded-md text-xs text-[#151413] focus:outline-hidden focus:border-[#C4956A]"
-                >
-                  <option value="">None (Top-Level Category)</option>
-                  {categories
-                    .filter((c) => c.id !== editingCategory?.id)
-                    .map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.name}
-                      </option>
-                    ))}
-                </select>
               </div>
 
               {editingCategory && (
@@ -545,6 +549,28 @@ export default function CategoriesManager({
           </div>
         </div>
       )}
+
+      <ConfirmModal
+        isOpen={Boolean(deleteTarget)}
+        variant="danger"
+        title="Delete Category"
+        description={
+          deleteTarget ? (
+            <>
+              Are you sure you want to delete{" "}
+              <strong className="text-[#151413]">{deleteTarget.name}</strong>?
+              Products linked to this category or its subcategories may become
+              uncategorized.
+            </>
+          ) : null
+        }
+        confirmLabel="Delete Category"
+        loading={deleting}
+        onConfirm={handleConfirmDelete}
+        onCancel={() => {
+          if (!deleting) setDeleteTarget(null);
+        }}
+      />
     </div>
   );
 }

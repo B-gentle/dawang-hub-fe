@@ -6,6 +6,8 @@ export interface Category {
   imageUrl?: string;
   parentId?: string | null;
   parent?: Category | null;
+  children?: Category[];
+  vendorId?: string | null;
   isActive?: boolean;
   createdAt?: string;
   updatedAt?: string;

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import {
   LuPlus,
@@ -25,6 +25,11 @@ import { apiClient } from "@/lib/api-client";
 import { categoryApi } from "@/lib/api/category-api";
 import { Product, CreateProductInput } from "@/types/product";
 import { Category } from "@/types/category";
+import {
+  flattenCategoryTree,
+  resolveCategoryLabel,
+} from "@/lib/utils/category-tree";
+import CategorySelect from "@/components/categories/CategorySelect";
 import ProductFormModal, {
   MAX_PRODUCT_IMAGES,
 } from "@/components/products/ProductFormModal";
@@ -69,6 +74,7 @@ export default function ProductsManager({
   // Vendor inline category drawer
   const [showCategoryDrawer, setShowCategoryDrawer] = useState(false);
   const [newCategoryName, setNewCategoryName] = useState("");
+  const [newCategoryParentId, setNewCategoryParentId] = useState("");
   const [creatingCategory, setCreatingCategory] = useState(false);
 
   // Pagination States
@@ -124,6 +130,11 @@ export default function ProductsManager({
 
   const effectiveVendorId =
     mode === "vendor" ? vendorId : selectedVendorFilter || undefined;
+
+  const flattenedCategories = useMemo(
+    () => flattenCategoryTree(categories),
+    [categories],
+  );
 
   const loadCatalogData = async () => {
     try {
@@ -224,9 +235,17 @@ export default function ProductsManager({
 
     try {
       setCreatingCategory(true);
-      await categoryApi.createCategory({ name: newCategoryName.trim() });
-      toast.success(`Category "${newCategoryName.trim()}" created`);
+      await categoryApi.createCategory({
+        name: newCategoryName.trim(),
+        ...(newCategoryParentId ? { parentId: newCategoryParentId } : {}),
+      });
+      toast.success(
+        newCategoryParentId
+          ? `Subcategory "${newCategoryName.trim()}" created`
+          : `Category "${newCategoryName.trim()}" created`,
+      );
       setNewCategoryName("");
+      setNewCategoryParentId("");
       await loadCatalogData();
     } catch (err) {
       toast.error(
@@ -244,6 +263,8 @@ export default function ProductsManager({
   const openAddModal = () => {
     setEditingProduct(null);
     setPendingFiles([]);
+    const defaultCategory =
+      flattenedCategories[0]?.category.id || categories[0]?.id || "";
     setFormData({
       name: "",
       description: "",
@@ -256,7 +277,7 @@ export default function ProductsManager({
       colors: [],
       isFeatured: false,
       isPopular: false,
-      categoryId: categories[0]?.id || "",
+      categoryId: defaultCategory,
     });
     setIsModalOpen(true);
   };
@@ -310,20 +331,8 @@ export default function ProductsManager({
     }
   };
 
-  const getCategoryName = (product: Product) => {
-    if (
-      product.category &&
-      typeof product.category === "object" &&
-      product.category.name
-    ) {
-      return product.category.name;
-    }
-    if (product.categoryId) {
-      const match = categories.find((c) => c.id === product.categoryId);
-      return match ? match.name : "Uncategorized";
-    }
-    return "Uncategorized";
-  };
+  const getCategoryName = (product: Product) =>
+    resolveCategoryLabel(categories, product.categoryId, product.category);
 
   const getVendorName = (pVendorId?: string | null) => {
     if (!pVendorId) return "Platform Direct";
@@ -524,11 +533,11 @@ export default function ProductsManager({
           <div className="flex items-center justify-between">
             <div>
               <h2 className="text-xs font-bold uppercase tracking-wider text-[#151413]">
-                Store Categories
+                Store Categories &amp; Subcategories
               </h2>
               <p className="text-[11px] text-[#76726E]">
-                Create custom categories for your storefront or use platform
-                categories.
+                Create custom categories or nest subcategories under an existing
+                department.
               </p>
             </div>
             <button
@@ -540,47 +549,64 @@ export default function ProductsManager({
             </button>
           </div>
 
-          <form onSubmit={handleCreateCategory} className="flex gap-2 max-w-md">
+          <form
+            onSubmit={handleCreateCategory}
+            className="flex flex-col sm:flex-row gap-2 max-w-2xl"
+          >
             <input
               type="text"
-              placeholder="New category name (e.g. Streetwear)"
+              placeholder="Category or subcategory name (e.g. Sneakers)"
               value={newCategoryName}
               onChange={(e) => setNewCategoryName(e.target.value)}
               className="flex-1 px-3 py-2 bg-[#FAF9F6] border border-[#EAE8E4] rounded-md text-xs focus:outline-hidden focus:border-[#C4956A]"
             />
+            <CategorySelect
+              categories={categories}
+              value={newCategoryParentId}
+              onChange={setNewCategoryParentId}
+              placeholder="Top-Level Category"
+              topLevelOnly
+              optionPrefix="Under: "
+              className="px-3 py-2 bg-[#FAF9F6] border border-[#EAE8E4] rounded-md text-xs text-[#151413] focus:outline-hidden focus:border-[#C4956A]"
+            />
             <button
               type="submit"
               disabled={creatingCategory || !newCategoryName.trim()}
-              className="px-4 py-2 bg-[#151413] text-white text-xs font-bold uppercase tracking-wider rounded-md hover:bg-[#2A2725] disabled:opacity-50 cursor-pointer"
+              className="px-4 py-2 bg-[#151413] text-white text-xs font-bold uppercase tracking-wider rounded-md hover:bg-[#2A2725] disabled:opacity-50 cursor-pointer shrink-0"
             >
               {creatingCategory ? "Adding..." : "Create"}
             </button>
           </form>
 
           <div className="flex flex-wrap gap-2">
-            {categories.map((cat) => {
-              const isOwnedByVendor =
-                Boolean(vendorId) &&
-                (cat as Category & { vendorId?: string }).vendorId === vendorId;
-              return (
-                <span
-                  key={cat.id}
-                  className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold bg-[#FAF9F6] border border-[#EAE8E4]"
-                >
-                  {cat.name}
-                  {isOwnedByVendor && (
-                    <button
-                      type="button"
-                      onClick={() => handleDeleteCategory(cat.id, cat.name)}
-                      className="text-rose-500 hover:text-rose-700 cursor-pointer"
-                      title="Delete category"
-                    >
-                      <LuX className="w-3.5 h-3.5" />
-                    </button>
-                  )}
-                </span>
-              );
-            })}
+            {flattenedCategories.map(
+              ({ category: cat, breadcrumbLabel, depth }) => {
+                const isOwnedByVendor =
+                  Boolean(vendorId) && cat.vendorId === vendorId;
+                return (
+                  <span
+                    key={cat.id}
+                    className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold border ${
+                      depth > 0
+                        ? "bg-[#FAF5EF] border-[#C4956A]/40 text-[#151413]"
+                        : "bg-[#FAF9F6] border-[#EAE8E4] text-[#151413]"
+                    }`}
+                  >
+                    <span>{breadcrumbLabel}</span>
+                    {isOwnedByVendor && (
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteCategory(cat.id, cat.name)}
+                        className="text-rose-500 hover:text-rose-700 cursor-pointer"
+                        title="Delete category"
+                      >
+                        <LuX className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </span>
+                );
+              },
+            )}
           </div>
         </div>
       )}
@@ -640,21 +666,16 @@ export default function ProductsManager({
 
             <div className="flex items-center gap-1.5 bg-[#FAF9F6] px-2.5 py-1.5 border border-[#EAE8E4] rounded-md">
               <LuFilter className="w-3.5 h-3.5 text-[#C4956A] shrink-0" />
-              <select
+              <CategorySelect
+                categories={categories}
                 value={selectedCategoryId}
-                onChange={(e) => {
-                  setSelectedCategoryId(e.target.value);
+                onChange={(val) => {
+                  setSelectedCategoryId(val);
                   setCurrentPage(1);
                 }}
+                placeholder="All Categories"
                 className="bg-transparent text-xs font-semibold text-[#1A1A1A] focus:outline-hidden cursor-pointer"
-              >
-                <option value="">All Categories</option>
-                {categories.map((cat) => (
-                  <option key={cat.id} value={cat.id}>
-                    {cat.name}
-                  </option>
-                ))}
-              </select>
+              />
             </div>
 
             <div className="flex items-center gap-1.5 bg-[#FAF9F6] px-2.5 py-1.5 border border-[#EAE8E4] rounded-md">
