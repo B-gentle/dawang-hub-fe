@@ -5,6 +5,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { LuX, LuUpload, LuLoader } from "react-icons/lu";
 import { Product, CreateProductInput } from "@/types/product";
 import { Category } from "@/types/category";
+import CategorySelect from "@/components/categories/CategorySelect";
 
 export const MAX_PRODUCT_IMAGES = 4;
 
@@ -135,25 +136,18 @@ export default function ProductFormModal({
                 </div>
                 <div>
                   <label className="font-bold uppercase tracking-wider text-[#1A1A1A]">
-                    Category
+                    Category / Subcategory
                   </label>
-                  <select
+                  <CategorySelect
+                    categories={categories}
                     value={formData.categoryId || ""}
-                    onChange={(e) =>
-                      setFormData((prev) => ({
-                        ...prev,
-                        categoryId: e.target.value,
-                      }))
+                    onChange={(val) =>
+                      setFormData((prev) => ({ ...prev, categoryId: val }))
                     }
+                    placeholder="Select a category"
+                    showInactiveStatus
                     className="w-full mt-1 p-2 bg-[#FAF9F6] border border-[#EAE8E4] rounded-md focus:outline-hidden focus:border-[#C4956A]"
-                  >
-                    <option value="">Select a category</option>
-                    {categories.map((cat) => (
-                      <option key={cat.id} value={cat.id}>
-                        {cat.name} {!cat.isActive ? "(Inactive)" : ""}
-                      </option>
-                    ))}
-                  </select>
+                  />
                 </div>
               </div>
 

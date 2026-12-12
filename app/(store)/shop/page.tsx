@@ -10,6 +10,7 @@ import {
   FiSliders,
   FiChevronLeft,
   FiChevronRight,
+  FiCornerDownRight,
 } from "react-icons/fi";
 import { apiClient } from "@/lib/api-client";
 import { Product } from "@/types/product";
@@ -31,6 +32,10 @@ const ROOT_DOMAIN = (process.env.NEXT_PUBLIC_ROOT_DOMAIN || "globexmall.com")
   .trim();
 
 const RESERVED_SUBDOMAINS = new Set(["www", "api", "admin", "mail", "app"]);
+
+interface CategoryNode extends Category {
+  children?: CategoryNode[];
+}
 
 interface PaginatedResponse<T> {
   items?: T[];
@@ -72,6 +77,24 @@ function getSubdomainSlugFromWindow(): string | null {
   return null;
 }
 
+function findCategoryInTree(
+  nodes: CategoryNode[],
+  target: string,
+): CategoryNode | undefined {
+  for (const cat of nodes) {
+    const matches =
+      cat.id.toLowerCase() === target ||
+      cat.slug?.toLowerCase() === target ||
+      cat.name.toLowerCase().includes(target);
+    if (matches) return cat;
+    if (Array.isArray(cat.children) && cat.children.length > 0) {
+      const childMatch = findCategoryInTree(cat.children, target);
+      if (childMatch) return childMatch;
+    }
+  }
+  return undefined;
+}
+
 function ShopContent() {
   const searchParams = useSearchParams();
   const categoryParam = searchParams.get("category");
@@ -85,7 +108,7 @@ function ShopContent() {
   const [vendorResolved, setVendorResolved] = useState<boolean>(false);
 
   const [products, setProducts] = useState<Product[]>([]);
-  const [categories, setCategories] = useState<Category[]>([]);
+  const [categories, setCategories] = useState<CategoryNode[]>([]);
   const [loading, setLoading] = useState(true);
 
   // Pagination States (30 items per page)
@@ -151,17 +174,12 @@ function ShopContent() {
     }
   }, [queryParam]);
 
-  // Sync category selection from URL param
+  // Sync category selection from URL param (including subcategories)
   useEffect(() => {
     if (!categoryParam || categories.length === 0) return;
 
     const target = categoryParam.toLowerCase().trim();
-    const matchedCategory = categories.find((cat) => {
-      const catIdMatches = cat.id.toLowerCase() === target;
-      const catNameMatches = cat.name.toLowerCase().includes(target);
-      const catSlugMatches = cat.slug?.toLowerCase() === target;
-      return catIdMatches || catNameMatches || catSlugMatches;
-    });
+    const matchedCategory = findCategoryInTree(categories, target);
 
     queueMicrotask(() => {
       if (matchedCategory) {
@@ -172,7 +190,6 @@ function ShopContent() {
     });
   }, [categoryParam, categories]);
 
-  // Map shop sort option to backend parameters
   const getSortParams = () => {
     switch (sortBy) {
       case "price-asc":
@@ -198,6 +215,9 @@ function ShopContent() {
         setLoading(true);
 
         const { sortBy: sortField, sortOrder } = getSortParams();
+        const categoryQuery = resolvedVendorId
+          ? `vendorId=${encodeURIComponent(resolvedVendorId)}`
+          : undefined;
 
         const [productsRes, categoriesRes] = await Promise.all([
           apiClient.getProducts({
@@ -210,14 +230,13 @@ function ShopContent() {
             sortBy: sortField,
             sortOrder: sortOrder,
           }) as Promise<Product[] | PaginatedResponse<Product>>,
-          apiClient.getCategories().catch(() => []) as Promise<
-            Category[] | PaginatedResponse<Category>
+          apiClient.getCategories(categoryQuery).catch(() => []) as Promise<
+            CategoryNode[] | PaginatedResponse<CategoryNode>
           >,
         ]);
 
         if (!isMounted) return;
 
-        // Extract products and metadata
         let extractedProducts: Product[] = [];
         if (Array.isArray(productsRes)) {
           extractedProducts = productsRes;
@@ -241,8 +260,7 @@ function ShopContent() {
           }
         }
 
-        // Extract categories
-        let extractedCategories: Category[] = [];
+        let extractedCategories: CategoryNode[] = [];
         if (Array.isArray(categoriesRes)) {
           extractedCategories = categoriesRes;
         } else if (categoriesRes && Array.isArray(categoriesRes.data)) {
@@ -354,7 +372,7 @@ function ShopContent() {
             </div>
           </div>
 
-          {/* Mobile Category Scroll */}
+          {/* Mobile Category & Subcategory Horizontal Pills */}
           <div className="flex md:hidden overflow-x-auto gap-2 pt-1 pb-1 text-xs no-scrollbar">
             {loading && categories.length === 0 ? (
               Array.from({ length: 5 }).map((_, i) => (
@@ -380,9 +398,11 @@ function ShopContent() {
                 >
                   All
                 </button>
-                {categories.map((cat) => {
-                  const isActive = selectedCategory === cat.id;
-                  return (
+                {categories.flatMap((cat) => {
+                  const activeChildren = (cat.children || []).filter(
+                    (c) => c.isActive !== false,
+                  );
+                  return [
                     <button
                       key={cat.id}
                       onClick={() => {
@@ -390,14 +410,30 @@ function ShopContent() {
                         setCurrentPage(1);
                       }}
                       className={`px-3 py-1.5 rounded-full whitespace-nowrap font-bold uppercase tracking-wider transition-colors cursor-pointer text-[10px] shrink-0 ${
-                        isActive
+                        selectedCategory === cat.id
                           ? "bg-[#151413] text-white"
                           : "bg-[#FAF9F6] text-[#76726E] border border-[#EAE8E4]"
                       }`}
                     >
                       {cat.name}
-                    </button>
-                  );
+                    </button>,
+                    ...activeChildren.map((sub) => (
+                      <button
+                        key={sub.id}
+                        onClick={() => {
+                          setSelectedCategory(sub.id);
+                          setCurrentPage(1);
+                        }}
+                        className={`px-3 py-1.5 rounded-full whitespace-nowrap font-semibold tracking-wider transition-colors cursor-pointer text-[10px] shrink-0 ${
+                          selectedCategory === sub.id
+                            ? "bg-[#C4956A] text-white"
+                            : "bg-[#FAF9F6] text-[#76726E] border border-[#EAE8E4]"
+                        }`}
+                      >
+                        {sub.name}
+                      </button>
+                    )),
+                  ];
                 })}
               </>
             )}
@@ -405,8 +441,8 @@ function ShopContent() {
         </div>
 
         <div className="flex flex-col md:flex-row gap-6 lg:gap-8">
-          {/* Desktop Category Sidebar */}
-          <aside className="hidden md:flex flex-col w-52 shrink-0 gap-6">
+          {/* Desktop Category & Subcategory Sidebar */}
+          <aside className="hidden md:flex flex-col w-56 shrink-0 gap-6">
             <div>
               <h3 className="font-bold text-xs uppercase tracking-widest text-[#151413] mb-3 pb-2 border-b border-[#EAE8E4]">
                 Categories
@@ -418,7 +454,7 @@ function ShopContent() {
                   ))}
                 </div>
               ) : (
-                <ul className="flex flex-col gap-1.5 text-xs">
+                <ul className="flex flex-col gap-1 text-xs">
                   <li>
                     <button
                       onClick={() => {
@@ -434,23 +470,51 @@ function ShopContent() {
                       All Categories
                     </button>
                   </li>
-                  {categories.map((cat) => (
-                    <li key={cat.id}>
-                      <button
-                        onClick={() => {
-                          setSelectedCategory(cat.id);
-                          setCurrentPage(1);
-                        }}
-                        className={`w-full text-left py-1.5 px-2.5 rounded-md transition-colors font-medium cursor-pointer flex justify-between items-center ${
-                          selectedCategory === cat.id
-                            ? "bg-[#151413] text-white font-bold"
-                            : "text-[#76726E] hover:text-[#151413] hover:bg-[#FAF9F6]"
-                        }`}
-                      >
-                        <span>{cat.name}</span>
-                      </button>
-                    </li>
-                  ))}
+                  {categories.map((cat) => {
+                    const activeChildren = (cat.children || []).filter(
+                      (c) => c.isActive !== false,
+                    );
+                    return (
+                      <li key={cat.id} className="flex flex-col gap-0.5">
+                        <button
+                          onClick={() => {
+                            setSelectedCategory(cat.id);
+                            setCurrentPage(1);
+                          }}
+                          className={`w-full text-left py-1.5 px-2.5 rounded-md transition-colors font-semibold cursor-pointer flex justify-between items-center ${
+                            selectedCategory === cat.id
+                              ? "bg-[#151413] text-white font-bold"
+                              : "text-[#151413] hover:bg-[#FAF9F6]"
+                          }`}
+                        >
+                          <span>{cat.name}</span>
+                        </button>
+
+                        {activeChildren.length > 0 && (
+                          <ul className="flex flex-col gap-0.5 pl-3 ml-2 border-l border-[#EAE8E4]">
+                            {activeChildren.map((sub) => (
+                              <li key={sub.id}>
+                                <button
+                                  onClick={() => {
+                                    setSelectedCategory(sub.id);
+                                    setCurrentPage(1);
+                                  }}
+                                  className={`w-full text-left py-1 px-2 rounded-md transition-colors text-[11px] cursor-pointer flex items-center gap-1.5 ${
+                                    selectedCategory === sub.id
+                                      ? "bg-[#C4956A]/15 text-[#151413] font-bold"
+                                      : "text-[#76726E] hover:text-[#151413] hover:bg-[#FAF9F6]"
+                                  }`}
+                                >
+                                  <FiCornerDownRight className="w-3 h-3 text-[#C4956A] shrink-0" />
+                                  <span className="truncate">{sub.name}</span>
+                                </button>
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                      </li>
+                    );
+                  })}
                 </ul>
               )}
             </div>
@@ -482,14 +546,12 @@ function ShopContent() {
               </div>
             ) : (
               <div className="flex flex-col gap-8">
-                {/* Product Grid */}
                 <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-4 md:gap-5 w-full">
                   {products.map((product) => (
                     <ProductCard key={product.id} product={product} />
                   ))}
                 </div>
 
-                {/* Pagination Controls Footer */}
                 {totalPages > 1 && (
                   <div className="flex items-center justify-between border-t border-[#EAE8E4] pt-6 text-xs text-[#76726E]">
                     <span>
@@ -551,7 +613,7 @@ function ShopContent() {
                 </button>
               </div>
 
-              <div className="flex flex-col gap-2">
+              <div className="flex flex-col gap-1.5">
                 <button
                   onClick={() => {
                     setSelectedCategory("all");
@@ -566,23 +628,52 @@ function ShopContent() {
                 >
                   All Categories
                 </button>
-                {categories.map((cat) => (
-                  <button
-                    key={cat.id}
-                    onClick={() => {
-                      setSelectedCategory(cat.id);
-                      setCurrentPage(1);
-                      setIsMobileFilterOpen(false);
-                    }}
-                    className={`w-full text-left py-2.5 px-3 rounded-md transition-colors text-xs font-semibold ${
-                      selectedCategory === cat.id
-                        ? "bg-[#151413] text-white"
-                        : "text-[#76726E] hover:bg-[#FAF9F6]"
-                    }`}
-                  >
-                    {cat.name}
-                  </button>
-                ))}
+                {categories.map((cat) => {
+                  const activeChildren = (cat.children || []).filter(
+                    (c) => c.isActive !== false,
+                  );
+                  return (
+                    <div key={cat.id} className="flex flex-col gap-1">
+                      <button
+                        onClick={() => {
+                          setSelectedCategory(cat.id);
+                          setCurrentPage(1);
+                          setIsMobileFilterOpen(false);
+                        }}
+                        className={`w-full text-left py-2.5 px-3 rounded-md transition-colors text-xs font-semibold ${
+                          selectedCategory === cat.id
+                            ? "bg-[#151413] text-white"
+                            : "text-[#151413] hover:bg-[#FAF9F6]"
+                        }`}
+                      >
+                        {cat.name}
+                      </button>
+
+                      {activeChildren.length > 0 && (
+                        <div className="flex flex-col gap-1 pl-4 ml-2 border-l border-[#EAE8E4]">
+                          {activeChildren.map((sub) => (
+                            <button
+                              key={sub.id}
+                              onClick={() => {
+                                setSelectedCategory(sub.id);
+                                setCurrentPage(1);
+                                setIsMobileFilterOpen(false);
+                              }}
+                              className={`w-full text-left py-2 px-2.5 rounded-md transition-colors text-[11px] flex items-center gap-1.5 ${
+                                selectedCategory === sub.id
+                                  ? "bg-[#C4956A]/15 text-[#151413] font-bold"
+                                  : "text-[#76726E] hover:bg-[#FAF9F6]"
+                              }`}
+                            >
+                              <FiCornerDownRight className="w-3 h-3 text-[#C4956A] shrink-0" />
+                              <span>{sub.name}</span>
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
             </div>
 
