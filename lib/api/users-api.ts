@@ -8,6 +8,7 @@ export interface UserAccount {
   role: "admin" | "customer" | "vendor";
   phoneNumber?: string;
   isActive: boolean;
+  isEmailVerified: boolean;
   createdAt: string;
   updatedAt: string;
 }

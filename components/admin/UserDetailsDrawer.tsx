@@ -50,6 +50,7 @@ function UserDetailsDrawerContent({
     email: user.email || "",
     phoneNumber: user.phoneNumber || "",
     role: user.role || "customer",
+    isEmailVerified: user.isEmailVerified ?? false,
     isActive: user.isActive ?? true,
   });
 
@@ -68,6 +69,7 @@ function UserDetailsDrawerContent({
           phoneNumber: fullUser.phoneNumber || "",
           role: fullUser.role || "customer",
           isActive: fullUser.isActive ?? true,
+          isEmailVerified: fullUser.isEmailVerified ?? false,
         });
       })
       .catch(() => {
@@ -335,6 +337,16 @@ function UserDetailsDrawerContent({
                     No saved delivery addresses on file.
                   </p>
                 )}
+              </div>
+
+              {/* Email Verification Status */}
+              <div className="bg-[#FAF9F6] p-4 rounded-md border border-[#EAE8E4] flex flex-col gap-2.5 text-xs">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-[#76726E]">
+                  Email Verification Status
+                </span>
+                <span className="text-[11px] text-[#76726E]">
+                  {details.isEmailVerified ? "Verified" : "Unverified"}
+                </span>
               </div>
             </>
           )}
