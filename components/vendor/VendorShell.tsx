@@ -40,7 +40,7 @@ const NAV_ITEMS = [
     href: "/vendor/dashboard/wallet",
     icon: LuWallet,
   },
-  { label: "Storefront", href: "/vendor/dashboard/settings", icon: LuStore },
+  { label: "Settings", href: "/vendor/dashboard/settings", icon: LuStore },
 ];
 
 interface VendorShellProps {
