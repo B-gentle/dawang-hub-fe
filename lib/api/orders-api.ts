@@ -51,6 +51,10 @@ export interface OrderItemResponse {
   quantity: number;
   selectedSize?: string;
   selectedColor?: string;
+  product?: {
+    id: string;
+    images?: string[];
+  } | null;
 }
 
 export interface ShipmentCheckpoint {

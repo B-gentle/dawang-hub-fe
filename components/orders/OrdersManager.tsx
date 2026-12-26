@@ -27,6 +27,7 @@ import {
 } from "@/lib/api/orders-api";
 import { vendorApi } from "@/lib/api/vendor-api";
 import ConfirmModal from "@/components/ui/ConfirmModal";
+import ImagePreviewModal from "@/components/ui/ImagePreviewModal";
 
 export interface VendorOption {
   id: string;
@@ -70,6 +71,10 @@ export default function OrdersManager({
   const [selectedOrder, setSelectedOrder] = useState<OrderResponse | null>(
     null,
   );
+  const [previewImage, setPreviewImage] = useState<{
+    url: string;
+    title: string;
+  } | null>(null);
   const [updating, setUpdating] = useState(false);
   const [resolvingDispute, setResolvingDispute] = useState(false);
   const [pendingResolution, setPendingResolution] = useState<
@@ -749,29 +754,58 @@ export default function OrdersManager({
                       mode === "vendor"
                         ? Number(item.vendorUnitPrice ?? item.unitPrice)
                         : Number(item.unitPrice);
+                    const imageUrl = item.product?.images?.[0] || null;
+
                     return (
                       <div
                         key={item.id}
-                        className="p-3 bg-white border border-[#EAE8E4] rounded-md text-xs flex justify-between items-start"
+                        className="p-3 bg-white border border-[#EAE8E4] rounded-md text-xs flex justify-between items-start gap-3"
                       >
-                        <div className="flex flex-col gap-1">
-                          <span className="font-semibold text-[#151413]">
-                            {item.productName}{" "}
-                            <strong className="text-[#C4956A]">
-                              x{item.quantity}
-                            </strong>
-                          </span>
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            {item.selectedSize && (
-                              <span className="text-[10px] font-bold bg-[#FAF9F6] border border-[#EAE8E4] px-2 py-0.5 rounded-xs">
-                                Size: {item.selectedSize}
-                              </span>
-                            )}
-                            {item.selectedColor && (
-                              <span className="text-[10px] font-bold bg-[#FAF9F6] border border-[#EAE8E4] px-2 py-0.5 rounded-xs">
-                                Color: {item.selectedColor}
-                              </span>
-                            )}
+                        <div className="flex items-start gap-3 min-w-0">
+                          {imageUrl ? (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setPreviewImage({
+                                  url: imageUrl,
+                                  title: item.productName,
+                                })
+                              }
+                              title="Click to view full image"
+                              className="w-12 h-12 rounded-md border border-[#EAE8E4] overflow-hidden shrink-0 bg-[#FAF9F6] cursor-zoom-in hover:border-[#C4956A] transition-colors"
+                            >
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img
+                                src={imageUrl}
+                                alt={item.productName}
+                                className="w-full h-full object-cover"
+                              />
+                            </button>
+                          ) : (
+                            <div className="w-12 h-12 rounded-md border border-[#EAE8E4] shrink-0 bg-[#FAF9F6] flex items-center justify-center text-[#A39E98]">
+                              <FiPackage className="w-5 h-5" />
+                            </div>
+                          )}
+
+                          <div className="flex flex-col gap-1 min-w-0">
+                            <span className="font-semibold text-[#151413]">
+                              {item.productName}{" "}
+                              <strong className="text-[#C4956A]">
+                                x{item.quantity}
+                              </strong>
+                            </span>
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              {item.selectedSize && (
+                                <span className="text-[10px] font-bold bg-[#FAF9F6] border border-[#EAE8E4] px-2 py-0.5 rounded-xs">
+                                  Size: {item.selectedSize}
+                                </span>
+                              )}
+                              {item.selectedColor && (
+                                <span className="text-[10px] font-bold bg-[#FAF9F6] border border-[#EAE8E4] px-2 py-0.5 rounded-xs">
+                                  Color: {item.selectedColor}
+                                </span>
+                              )}
+                            </div>
                           </div>
                         </div>
                         <span className="font-bold shrink-0">
@@ -956,6 +990,12 @@ export default function OrdersManager({
             return handleResolveDispute(pendingResolution);
           }
         }}
+      />
+
+      <ImagePreviewModal
+        imageUrl={previewImage?.url || null}
+        title={previewImage?.title}
+        onClose={() => setPreviewImage(null)}
       />
     </div>
   );
